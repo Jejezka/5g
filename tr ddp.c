@@ -1,788 +1,641 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <time.h>
-#include <ctype.h>
-#include <windows.h>
+#include <stdio.h> // Pustaka standar I/O untuk printf, fgets, dan getchar
+#include <stdlib.h> // Pustaka standar untuk atoi, srand, rand, system, dan exit
+#include <string.h> // Pustaka manipulasi string seperti strcmp, strcspn, dan strcpy
+#include <ctype.h> // Pustaka karakter seperti toupper dan tolower
+#include <time.h> // Pustaka waktu untuk time, localtime, dan strftime
+#include <conio.h> // Pustaka konsol Windows untuk _getch() agar password tampil '*'
+#include <windows.h> // Pustaka Windows API untuk posisi kursor, warna atribut, dan Sleep
 
-#define MAX 100
-#define NL 50
+#define KAPASITAS_DATA 50 // Konstanta kapasitas maksimum array data menggunakan #define
 
-/* ---------- helper ---------- */
-void go(int x, int y) {
-    COORD c = {x, y};
-    SetConsoleCursorPosition(GetStdHandle(STD_OUTPUT_HANDLE), c);
-}
-void warna(int a) { SetConsoleTextAttribute(GetStdHandle(STD_OUTPUT_HANDLE), a); }
+void pindahKursor(int kolom, int baris); // Prototipe prosedur memindahkan posisi kursor konsol
+void setWarnaTeks(int atributWarna); // Prototipe prosedur mengatur warna teks/latar konsol
+void ambilWaktuSekarang(char *bufferWaktu, int ukuran); // Prototipe prosedur menyalin waktu saat ini ke string
+void jedaEnter(const char *pesan); // Prototipe prosedur menahan layar hingga tombol Enter ditekan
+void animasiPersentase(); // Prototipe prosedur animasi loading persentase dan spinner
+void animasiTitik(const char *awalan); // Prototipe prosedur animasi titik berjalan dengan jeda Sleep
+int prosesLogin(); // Prototipe function autentikasi login (mengembalikan 1 jika berhasil)
+void bacaSandiBintang(char *sandi, int maksKarakter); // Prototipe prosedur membaca password dengan tampilan '*'
+void cetakDaftarMenu(); // Prototipe prosedur mencetak list menu 1 sampai 7 dengan bingkai bintang
+int hitungTotalItem(int hargaSatuan, int jumlahPorsi); // Prototipe function perkalian harga dan porsi (return)
+void fiturRumahPola(); // Prototipe prosedur fitur 1: Rumah Pola
+void fiturRestaurant(); // Prototipe prosedur fitur 2: restaurant
+void fiturBatuGuntingKertas(); // Prototipe prosedur fitur 3: Batu Gunting Kertas
+void fiturBendera(); // Prototipe prosedur fitur 4: Bendera tanpa garis outline
+void fiturDataMahasiswa(); // Prototipe prosedur fitur 5: data mahasiswa
+void fiturAuthor(); // Prototipe prosedur fitur 6: author dengan bingkai ==== (Amsal, Rajezka, Ruben, Rehan, Moses)
+void fiturKeluar(); // Prototipe prosedur fitur 7: exit dengan animasi hitung mundur
 
-void tunggu() { printf("\nTekan ENTER untuk kembali..."); getchar(); }
+int main() { // Fungsi utama titik awal eksekusi program oleh compiler
+    int statusMasuk = prosesLogin(); // Memanggil function login dan menyimpan nilai kembaliannya
+    if (statusMasuk == 1) { // Percabangan if mengecek jika login berhasil
+        animasiPersentase(); // Menjalankan animasi loading setelah login sukses
+    } // Menutup blok if statusMasuk
 
-void bacaStr(const char *p, char *s, int n) {
-    printf("%s", p);
-    fgets(s, n, stdin);
-    s[strcspn(s, "\n")] = 0;
-}
-/* baca angka bulat; ulang sampai >= min */
-long bacaInt(const char *p, const char *err, long min) {
-    char b[50], *e;
-    long v;
-    while (1) {
-        printf("%s", p);
-        fgets(b, sizeof b, stdin);
-        v = strtol(b, &e, 10);
-        if (e != b && (*e == '\n' || *e == 0) && v >= min) return v;
-        printf("%s\n", err);
-    }
-}
-void waktu(char *s) {            /* waktu sekarang tanpa newline */
-    time_t t = time(NULL);
-    strftime(s, 30, "%d-%m-%Y %H:%M:%S", localtime(&t));
-}
+    char inputPilihan[20]; // Array char (string) menampung input nomor menu dari pengguna
+    int nomorMenu; // Variabel lokal int hasil konversi nomor pilihan menu
 
-/* ---------- login & loading ---------- */
-int lebarKonsol(void) {
-    CONSOLE_SCREEN_BUFFER_INFO info;
-    HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
-    if (!GetConsoleScreenBufferInfo(h, &info)) return 80;
-    return info.srWindow.Right - info.srWindow.Left + 1;
-}
+    do { // Perulangan do-while agar list menu selalu tampil dan berulang sampai pilih 7
+        system("cls"); // Membersihkan layar konsol sebelum menggambar list menu
+        system("color 1F"); // Mengatur latar belakang biru (1) dan teks putih terang (F)
+        cetakDaftarMenu(); // Memanggil prosedur menampilkan daftar menu 1 sampai 7
 
-int kiriTengah(int panjang) {
-    CONSOLE_SCREEN_BUFFER_INFO info;
-    HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
-    if (!GetConsoleScreenBufferInfo(h, &info)) return 0;
-    int lebar = info.srWindow.Right - info.srWindow.Left + 1;
-    int x = info.srWindow.Left + (lebar - panjang) / 2;
-    return x < info.srWindow.Left ? info.srWindow.Left : x;
-}
+        setWarnaTeks(0x1E); // Mengatur warna kuning terang di atas latar biru (0x1E)
+        printf("\n\t\t\tPilihan : "); // Menampilkan prompt pilihan menu
+        setWarnaTeks(0x1F); // Mengembalikan warna putih terang di atas latar biru (0x1F)
 
-void loading() {
-    int i;
-    char sp[] = "|/-\\";
-    CONSOLE_SCREEN_BUFFER_INFO info;
-    HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
-    if (!GetConsoleScreenBufferInfo(h, &info)) return;
+        if (!fgets(inputPilihan, sizeof(inputPilihan), stdin)) break; // Membaca baris input menu; keluar jika EOF
+        inputPilihan[strcspn(inputPilihan, "\r\n")] = '\0'; // Menghapus karakter newline dengan '\0'
+        nomorMenu = atoi(inputPilihan); // Mengonversi string input menjadi nilai integer dengan atoi()
 
-    int lebar = info.srWindow.Right - info.srWindow.Left + 1;
-    int tinggi = info.srWindow.Bottom - info.srWindow.Top + 1;
-    const char *teks = "Loading : 100 %";
-    int x = info.srWindow.Left + (lebar - (int)strlen(teks)) / 2;
-    int y = info.srWindow.Top + tinggi / 2;
-    if (x < info.srWindow.Left) x = info.srWindow.Left;
+        animasiTitik("\n\t\t\tMemproses pilihan"); // Menjalankan animasi titik singkat sebelum eksekusi cabang
 
-    for (i = 0; i <= 100; i += 5) {
-        go(x, y);
-        printf("Loading : %3d %c", i, sp[(i / 5) % 4]);
-        fflush(stdout);
-        Sleep(80);
-    }
-    Sleep(250);
-    go(info.srWindow.Left, y + 1);
-    printf("\n");
-}
+        switch (nomorMenu) { // Percabangan switch-case berdasarkan ekspresi integer nomorMenu
+            case 1: // Cabang pilihan 1: Rumah Pola
+                fiturRumahPola(); // Memanggil prosedur fitur Rumah Pola
+                break; // Menghentikan eksekusi switch agar tidak lanjut ke case lain
+            case 2: // Cabang pilihan 2: restaurant
+                fiturRestaurant(); // Memanggil prosedur fitur restaurant
+                break; // Menghentikan eksekusi switch
+            case 3: // Cabang pilihan 3: Batu Gunting Kertas
+                fiturBatuGuntingKertas(); // Memanggil prosedur fitur Batu Gunting Kertas
+                break; // Menghentikan eksekusi switch
+            case 4: // Cabang pilihan 4: Bendera
+                fiturBendera(); // Memanggil prosedur fitur Bendera
+                break; // Menghentikan eksekusi switch
+            case 5: // Cabang pilihan 5: data mahasiswa
+                fiturDataMahasiswa(); // Memanggil prosedur fitur data mahasiswa
+                break; // Menghentikan eksekusi switch
+            case 6: // Cabang pilihan 6: author
+                fiturAuthor(); // Memanggil prosedur fitur author
+                break; // Menghentikan eksekusi switch
+            case 7: // Cabang pilihan 7: exit
+                fiturKeluar(); // Memanggil prosedur fitur keluar dengan animasi
+                break; // Menghentikan eksekusi switch
+            default: // Blok default jika nomor di luar 1 sampai 7 atau bukan angka valid
+                setWarnaTeks(0x1C); // Mengatur warna merah terang di atas latar biru (0x1C)
+                printf("\n\t\t\tPilihan tidak tersedia! Silakan pilih angka 1 sampai 7.\n"); // Pemberitahuan pilihan tidak tersedia
+                setWarnaTeks(0x1F); // Mengembalikan warna standar menu (0x1F)
+                Sleep(1200); // Menahan pesan pemberitahuan selama 1200 ms lalu kembali ke list menu
+                break; // Menghentikan blok default
+        } // Menutup struktur switch-case
+    } while (nomorMenu != 7); // Kondisi perulangan: terus kembali ke list menu selama pilihan bukan 7
 
-int login() {
-    char u[30], p[30];
-    CONSOLE_SCREEN_BUFFER_INFO info;
-    HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
-    const char *judul = "SELAMAT DATANG DI TUGAS RANCANG KELOMPOK";
-    const char *labelUser = "USERNAME : ";
-    const char *labelPass = "PASSWORD : ";
+    return 0; // Mengembalikan 0 ke sistem operasi tanda program selesai normal
+} // Menutup fungsi main()
 
-    system("color 8f");
-    system("cls");
-    if (!GetConsoleScreenBufferInfo(h, &info)) return 0;
+void pindahKursor(int kolom, int baris) { // Definisi prosedur mengatur koordinat kursor (X, Y) di konsol
+    COORD posisi; // Struktur koordinat bertipe COORD dari <windows.h>
+    posisi.X = (SHORT)kolom; // Mengisi sumbu horizontal X
+    posisi.Y = (SHORT)baris; // Mengisi sumbu vertikal Y
+    SetConsoleCursorPosition(GetStdHandle(STD_OUTPUT_HANDLE), posisi); // Memindahkan posisi kursor aktif di layar
+} // Menutup prosedur pindahKursor
 
-    int lebar = info.srWindow.Right - info.srWindow.Left + 1;
-    int tinggi = info.srWindow.Bottom - info.srWindow.Top + 1;
-    int panjangBaris = 30; /* label + ruang input */
-    int xBaris = info.srWindow.Left + (lebar - panjangBaris) / 2;
-    int xJudul = info.srWindow.Left + (lebar - (int)strlen(judul)) / 2;
-    int y = info.srWindow.Top + (tinggi - 6) / 2;
-    if (xBaris < info.srWindow.Left) xBaris = info.srWindow.Left;
-    if (xJudul < info.srWindow.Left) xJudul = info.srWindow.Left;
+void setWarnaTeks(int atributWarna) { // Definisi prosedur mengubah atribut warna teks/latar konsol
+    SetConsoleTextAttribute(GetStdHandle(STD_OUTPUT_HANDLE), (WORD)atributWarna); // Menerapkan kode atribut warna pada handle output
+} // Menutup prosedur setWarnaTeks
 
-    go(xJudul, y);
-    printf("%s", judul);
+void ambilWaktuSekarang(char *bufferWaktu, int ukuran) { // Definisi prosedur menulis string tanggal & jam ke array tujuan
+    time_t detikEpoch = time(NULL); // Mengambil waktu sistem saat ini dalam detik
+    struct tm *infoWaktu = localtime(&detikEpoch); // Mengonversi waktu ke struktur waktu lokal
+    strftime(bufferWaktu, (size_t)ukuran, "%d-%m-%Y %H:%M:%S", infoWaktu); // Memformat waktu menjadi string tanpa newline
+} // Menutup prosedur ambilWaktuSekarang
 
-    while (1) {
-        go(xBaris, y + 2);
-        printf("%-11s", labelUser);
-        fflush(stdout);
-        if (!fgets(u, sizeof u, stdin)) return 0;
-        u[strcspn(u, "\r\n")] = 0;
+void jedaEnter(const char *pesan) { // Definisi prosedur menahan layar hingga tombol Enter ditekan
+    printf("%s", pesan); // Mencetak pesan instruksi jeda
+    fflush(stdout); // Memaksa teks tercetak langsung ke layar
+    getchar(); // Menunggu satu kali penekanan tombol Enter
+} // Menutup prosedur jedaEnter
 
-        go(xBaris, y + 3);
-        printf("%-11s", labelPass);
-        fflush(stdout);
-        if (!fgets(p, sizeof p, stdin)) return 0;
-        p[strcspn(p, "\r\n")] = 0;
+void animasiPersentase() { // Definisi prosedur animasi loading persentase 0% sampai 100% dengan spinner
+    const char simbolPutar[] = "|/-\\"; // Array char (string) berisi 4 karakter animasi putar
+    int persen; // Variabel penghitung persentase loading
+    system("cls"); // Membersihkan layar konsol
+    system("color 0B"); // Mengatur latar hitam (0) dan teks aqua/cyan terang (B)
+    for (persen = 0; persen <= 100; persen += 10) { // Perulangan for dari 0 hingga 100 dengan kenaikan 10
+        pindahKursor(28, 11); // Memposisikan kursor pada koordinat tengah layar
+        printf("Memuat Sistem ... %3d%% %c", persen, simbolPutar[(persen / 10) % 4]); // Mencetak persentase dan karakter spinner via modulo (%)
+        fflush(stdout); // Memastikan tampilan langsung diperbarui di shell
+        Sleep(90); // Menjeda eksekusi 90 ms antar tahap animasi
+    } // Menutup perulangan for persentase
+    Sleep(250); // Jeda singkat sebelum melanjutkan program
+} // Menutup prosedur animasiPersentase
 
-        if (strcmp(u, "admin") == 0 && strcmp(p, "123") == 0) {
-            const char *berhasil = "Login Berhasil";
-            int x = info.srWindow.Left + (lebar - (int)strlen(berhasil)) / 2;
-            go(x, y + 5);
-            printf("%s", berhasil);
-            Sleep(800);
-            return 1;
-        }
+void animasiTitik(const char *awalan) { // Definisi prosedur animasi tiga titik berurutan
+    printf("%s", awalan); // Mencetak teks awalan animasi
+    for (int langkah = 0; langkah < 3; langkah++) { // Perulangan for 3 kali untuk 3 titik
+        Sleep(200); // Menjeda 200 ms sebelum mencetak tiap titik
+        printf("."); // Mencetak satu karakter titik '.'
+        fflush(stdout); // Memaksa titik tampil langsung di konsol
+    } // Menutup perulangan for titik
+    printf("\n"); // Pindah baris setelah animasi selesai
+} // Menutup prosedur animasiTitik
 
-        {
-            const char *salah = "Username/Password Salah. Coba lagi.";
-            int x = info.srWindow.Left + (lebar - (int)strlen(salah)) / 2;
-            go(x, y + 5);
-            printf("%s", salah);
-            Sleep(1000);
-            go(info.srWindow.Left, y + 5);
-            for (int k = 0; k < lebar; k++) putchar(' ');
-        }
-    }
-}
+void bacaSandiBintang(char *sandi, int maksKarakter) { // Definisi prosedur membaca password dan menampilkan '*'
+    int panjang = 0; // Variabel jumlah karakter password yang sudah diketik
+    while (1) { // Loop tak terbatas hingga tombol Enter ditekan
+        char tombol = (char)_getch(); // Membaca satu tombol keyboard tanpa menampilkan karakter aslinya
+        if (tombol == '\r' || tombol == '\n') { // Mengecek apakah pengguna menekan Enter
+            printf("\n"); // Pindah baris setelah password selesai dimasukkan
+            break; // Keluar dari loop pembacaan password
+        } else if (tombol == 8) { // Mengecek apakah tombol Backspace (kode ASCII 8) ditekan
+            if (panjang > 0) { // Memastikan ada karakter yang bisa dihapus
+                panjang--; // Mengurangi panjang password sebanyak 1
+                printf("\b \b"); // Menghapus satu '*' di layar dengan mundur, spasi, lalu mundur lagi
+                fflush(stdout); // Memperbarui tampilan konsol segera
+            } // Menutup blok if penghapusan karakter
+        } else if (panjang < maksKarakter - 1 && tombol >= 32 && tombol <= 126) { // Validasi kapasitas array dan karakter yang dapat dicetak
+            sandi[panjang] = tombol; // Menyimpan karakter asli ke dalam array sandi
+            panjang++; // Operator increment (++) menambah panjang sebanyak 1
+            setWarnaTeks(0x8E); // Mengatur warna kuning terang di atas abu-abu (0x8E)
+            printf("*"); // Menampilkan satu bintang '*' sebagai penyamaran
+            setWarnaTeks(0x8F); // Mengembalikan warna putih terang di atas abu-abu (0x8F)
+            fflush(stdout); // Memastikan bintang langsung muncul di layar
+        } // Menutup percabangan pemrosesan tombol
+    } // Menutup loop while bacaSandiBintang
+    sandi[panjang] = '\0'; // Menambahkan karakter null '\0' sebagai penanda akhir string
+} // Menutup prosedur bacaSandiBintang
 
-/* ---------- 1. Rumah Pola ---------- */
-void rumahPola() {
-    char pil[10], bahan[5];
-    do {
-        system("cls");
-        system("color 2f");
-        printf("||                 RUMAH POLA                 ||\n\n");
-        int t = (int)bacaInt("\tTentukan Tinggi     : ", "\tInput tidak valid!", 3);
-        bacaStr("\tMasukan Bahan Rumah : ", bahan, 5);
-        char b = bahan[0] ? bahan[0] : '*';
-        int i, j;
-        printf("\n");
-        for (i = 1; i <= t; i++) {                       /* atap */
-            printf("\t");
-            for (j = 0; j < t - i; j++) printf(" ");
-            for (j = 0; j < 2 * i - 1; j++) printf("%c", b);
-            printf("\n");
-        }
-        for (i = 0; i < t / 2 + 1; i++) {                /* badan + pintu */
-            printf("\t ");
-            for (j = 0; j < 2 * t - 3; j++) {
-                int pintu = (j >= t - 2 && j <= t - 1 && i >= t / 2 - 1);
-                printf("%c", pintu ? ' ' : b);
-            }
-            printf("\n");
-        }
-        while (1) {
-            printf("\nU: Ulang \nX: Exit \nPilihan: ");
-            fgets(pil, sizeof pil, stdin);
-            char c = toupper(pil[0]);
-            if (c == 'U' || c == 'X') { pil[0] = c; break; }
-            printf("Pilihan tidak valid. Tekan U untuk mengulang atau X untuk kembali ke menu.\n");
-        }
-    } while (pil[0] == 'U');
-}
+int prosesLogin() { // Definisi function autentikasi login dengan username "admin" dan password "123"
+    const char userValid[] = "admin"; // Array char (string) username yang benar
+    const char passValid[] = "123"; // Array char (string) password yang benar
+    char inputUsername[30]; // Array char menampung input username
+    char inputPassword[30]; // Array char menampung input password
 
-/* ---------- 2. Restaurant ---------- */
-void restaurant() {
-    const char *nm[11] = {"", "Nasi Goreng", "Mie Goreng", "Cap Cay", "Ayam Bakar", "Ikan Bakar",
-                          "Air Mineral", "Es Teh", "Es Jeruk", "Soda Gembira", "Es Kelapa"};
-    int hg[11] = {0, 15000, 10000, 12000, 20000, 25000, 5000, 4000, 6000, 15000, 10000};
-    int jml[11] = {0}, i, no;
-    char buf[30];
-    long total, bayar;
-    while (1) {
-        system("cls");
-        system("color 4f");
-        printf("\t\t Selamat datang di Restaurant kami \n\t\tSilahkan pilih menu yang anda inginkan:\n\n");
-        printf("MENU MAKANAN     :     MENU MINUMAN\n");
-        printf("|NO.|  MAKANAN      |    HARGA    | |NO.|  MINUMAN      |   HARGA     | \n");
-        for (i = 1; i <= 5; i++)
-            printf("|%-3d|  %-12s |  Rp %-7d | |%-3d|  %-12s |  Rp %-7d |\n",
-                   i, nm[i], hg[i], i + 5, nm[i + 5], hg[i + 5]);
-        printf("\n55. Struck Pembayaran\n44. Reset Pilihan\n99.Keluar\n");
-        no = (int)bacaInt("Masukkan No Menu Yang Diinginkan   : ", "Input tidak valid!", 0);
+    system("cls"); // Membersihkan layar konsol
+    system("color 8F"); // Mengatur latar abu-abu (8) dan teks putih terang (F)
 
-        if (no >= 1 && no <= 10) {
-            printf("%d. %s\n", no, nm[no]);
-            jml[no] += (int)bacaInt("Jumlah Pesanan  : ", "Input jumlah pesanan tidak valid!", 1);
-        } else if (no == 44) {
-            for (i = 0; i < 11; i++) jml[i] = 0;
-        } else if (no == 55) {
-            total = 0;
-            printf("\nPESANAN  MAKANAN & MINUMAN\nNama pesanan   | Harga | Jumlah  | Total\n");
-            for (i = 1; i <= 10; i++)
-                if (jml[i]) {
-                    printf("%-13s | Rp. %-6d | %-5d | Rp.%d\n", nm[i], hg[i], jml[i], hg[i] * jml[i]);
-                    total += hg[i] * jml[i];
-                }
-            printf("Total harga Adalah = Rp%ld,-\n", total);
-            while (1) {
-                bayar = bacaInt("Masukkan Uang bayar= ", "Input tidak valid!", 0);
-                if (bayar >= total) break;
-                printf("Uang Anda Tidak Cukup! Silahkan input uang ulang\n");
-            }
-            printf("Kembalian = Rp.%ld\n", bayar - total);
-            printf("Tekan Apa Saja Untuk Melihat Struck Pembayaran\n");
-            system("pause");
-            system("cls");
-            waktu(buf);
-            printf("|                     Restaurant Kami                       |\n");
-            printf("|                        TR ASDOS H                         |\n");
-            printf("|Nama Pesanan   | Harga Satuan| Jumlah  |    Total      |\n");
-            for (i = 1; i <= 10; i++)
-                if (jml[i])
-                    printf("|%-14s | Rp. %-8d | %-7d | Rp.%-9d |\n", nm[i], hg[i], jml[i], hg[i] * jml[i]);
-            printf("| Total Keseluruhan = Rp.%ld\n| Bayar             = Rp.%ld\n| Kembalian         = Rp.%ld\n",
-                   total, bayar, bayar - total);
-            printf("|                         Thank You                         |\n");
-            printf("| Waktu/Hari : %s\n", buf);
-            printf(" perhatian : Barang Yang dibeli tidak bisa dikembalikan\n");
-            printf("Tekan Enter untuk kembali ke menu utama...");
-            getchar();
-            return;
-        } else if (no == 99) {
-            printf("Apakah anda yakin ingin keluar ??\n Tekan y untuk Ya. Tekan apa saja untuk tidak : ");
-            fgets(buf, sizeof buf, stdin);
-            if (tolower(buf[0]) == 'y') {
-                printf("Terima kasih atas kunjungan anda\nTekan enter untuk keluar");
-                getchar();
-                return;
-            }
-        } else printf("Pilihan menu tidak tersedia!\n"), Sleep(800);
-    }
-}
+    while (1) { // Loop while terus meminta input sampai username dan password cocok
+        pindahKursor(22, 8); // Memindahkan kursor ke posisi judul login
+        setWarnaTeks(0x8E); // Mengatur warna kuning terang pada judul login
+        printf("=== HALAMAN LOGIN TUGAS AKHIR ==="); // Mencetak judul halaman login
+        setWarnaTeks(0x8F); // Mengembalikan warna putih terang
 
-/* ---------- 3. Batu Gunting Kertas ---------- */
-void bgk() {
-    char in[10], lagi[10];
-    srand((unsigned)time(NULL));
-    while (1) {
-        system("cls");
-        system("color 3f");
-        printf("=== BATU GUNTING KERTAS ===\n1 untuk Batu\n2 untuk Kertas\n3 untuk Gunting\n9 untuk keluar\n");
-        printf("Kamu mau pake apa? : ");
-        fgets(in, sizeof in, stdin);
-        int p = atoi(in);
-        if (p == 9) { printf("Terima Kasih Telah Bermain :D\n"); Sleep(1000); return; }
-        if (p < 1 || p > 3) { printf("Pilihan tidak valid!\n"); Sleep(800); continue; }
-        int k = rand() % 3 + 1;
-        const char *nk[] = {"", "Batu", "Kertas", "Gunting"};
-        printf("Komputer: %s!\n", nk[k]);
-        if (p == k) printf("Yahh... Seri nih...\n");
-        else if ((p == 1 && k == 3) || (p == 2 && k == 1) || (p == 3 && k == 2)) printf("Anda Menang...\n");
-        else printf("Anda kalah...\n");
-        while (1) {
-            printf("Mau main lagi? (y/t): ");
-            fgets(lagi, sizeof lagi, stdin);
-            char c = tolower(lagi[0]);
-            if (c == 'y') break;
-            if (c == 't') return;
-            printf("Pilihan tidak valid!\n");
-        }
-    }
-}
+        pindahKursor(24, 10); // Memindahkan kursor ke baris input username
+        printf("Username : "); // Mencetak label username
+        fflush(stdout); // Memastikan label tampil sebelum fgets()
+        if (!fgets(inputUsername, sizeof(inputUsername), stdin)) return 0; // Membaca username; keluar jika gagal
+        inputUsername[strcspn(inputUsername, "\r\n")] = '\0'; // Menghapus karakter newline di akhir username
 
-/* ---------- 4. Bendera ---------- */
-void bendera() {
-    system("cls");
-    printf("=           Bendera            =\n\n");
-    int t = (int)bacaInt("Masukkan tinggi bendera: ",
-                         "Input tidak valid. Masukkan angka positif untuk tinggi bendera.", 1);
-    int i, j, lebar = t * 5;
+        pindahKursor(24, 11); // Memindahkan kursor ke baris input password
+        printf("Password : "); // Mencetak label password
+        fflush(stdout); // Memastikan label tampil sebelum bacaSandiBintang()
+        bacaSandiBintang(inputPassword, sizeof(inputPassword)); // Membaca password dengan tampilan '*'
 
-    printf("\n\t+");
-    for (j = 0; j < lebar; j++) printf("-");
-    printf("+\n");
+        if (strcmp(inputUsername, userValid) == 0 && strcmp(inputPassword, passValid) == 0) { // Membandingkan string dengan strcmp() dan operator AND (&&)
+            pindahKursor(28, 13); // Memindahkan kursor ke baris pesan sukses
+            setWarnaTeks(0x8A); // Mengatur warna hijau terang pada pesan sukses
+            printf("Login berhasil! Mengalihkan..."); // Menampilkan pesan login berhasil
+            setWarnaTeks(0x8F); // Mengembalikan warna standar
+            Sleep(800); // Jeda 800 ms sebelum masuk ke animasi loading
+            return 1; // Mengembalikan nilai 1 ke main() sebagai tanda login sukses
+        } else { // Jalur alternatif if-else jika username atau password salah
+            pindahKursor(20, 13); // Memindahkan kursor ke baris pesan gagal
+            setWarnaTeks(0x8C); // Mengatur warna merah terang pada pesan gagal
+            printf("Username atau Password salah! Silakan coba lagi."); // Menampilkan pesan kesalahan login
+            setWarnaTeks(0x8F); // Mengembalikan warna standar
+            Sleep(1000); // Jeda 1000 ms agar pesan terbaca
+            pindahKursor(18, 13); // Kembali ke baris pesan gagal untuk membersihkannya
+            printf("                                                 "); // Menimpa baris pesan lama dengan spasi
+        } // Menutup blok if-else pengecekan kredensial
+    } // Menutup perulangan while login
+} // Menutup function prosesLogin
 
-    for (i = 0; i < t; i++) {
-        printf("\t|");
-        warna(0xCF);
-        for (j = 0; j < lebar; j++) printf(" ");
-        warna(0x07);
-        printf("|\n");
-    }
+void cetakDaftarMenu() { // Definisi prosedur menampilkan list menu 1 sampai 7 dengan bingkai bintang
+    setWarnaTeks(0x1F); // Mengatur warna putih terang di atas latar biru (0x1F)
+    printf("\n\t\t\t***********************************************\n"); // Garis bintang atas bingkai menu
+    printf("\t\t\t*                   KELOMPOK                  *\n"); // Baris judul KELOMPOK di dalam bingkai
+    printf("\t\t\t***********************************************\n"); // Garis bintang pemisah judul
+    printf("\t\t\t*                   Menu :                    *\n"); // Baris label Menu : di dalam bingkai
+    printf("\t\t\t* 1. Rumah Pola                               *\n"); // Item menu 1
+    printf("\t\t\t* 2. restaurant                               *\n"); // Item menu 2
+    printf("\t\t\t* 3. Batu Gunting Kertas                      *\n"); // Item menu 3
+    printf("\t\t\t* 4. Bendera                                  *\n"); // Item menu 4
+    printf("\t\t\t* 5. data mahasiswa                           *\n"); // Item menu 5
+    printf("\t\t\t* 6. author                                   *\n"); // Item menu 6
+    printf("\t\t\t* 7. exit                                     *\n"); // Item menu 7
+    printf("\t\t\t***********************************************\n"); // Garis bintang bawah bingkai menu
+} // Menutup prosedur cetakDaftarMenu
 
-    printf("\t+");
-    for (j = 0; j < lebar; j++) printf("-");
-    printf("+\n");
+void fiturRumahPola() { // Definisi prosedur fitur 1: Rumah Pola dengan animasi cetak baris
+    char tombolUlang[10]; // Array char untuk menampung pilihan ulang ('U') atau kembali ('K')
+    char simbolBahan[10]; // Array char untuk karakter pembentuk rumah
 
-    for (i = 0; i < t; i++) {
-        printf("\t|");
-        warna(0xFF);
-        for (j = 0; j < lebar; j++) printf(" ");
-        warna(0x07);
-        printf("|\n");
-    }
+    do { // Perulangan do-while agar fitur Rumah Pola dapat diulang
+        int tinggiAtap = 0, tinggiBadan = 0; // Variabel lokal int untuk dimensi atap dan badan rumah
+        char karakterRumah; // Variabel char karakter tunggal yang dipakai menggambar pola
 
-    printf("\t+");
-    for (j = 0; j < lebar; j++) printf("-");
-    printf("+\n");
-    printf("\t========================================\n");
-    printf("\tBendera Merah Putih (Tinggi: %d)\n", t);
-    printf("\t========================================\n");
+        system("cls"); // Membersihkan layar konsol
+        system("color 2F"); // Mengatur latar hijau (2) dan teks putih terang (F)
+        setWarnaTeks(0x2E); // Mengatur warna kuning terang pada header fitur
+        printf("\n\t\t=== 1. RUMAH POLA ===\n\n"); // Mencetak judul fitur Rumah Pola
+        setWarnaTeks(0x2F); // Mengembalikan warna putih terang di atas hijau
 
-    tunggu();
-}
+        while (tinggiAtap < 2) { // Perulangan while validasi tinggi atap minimal 2
+            char buf[20]; // Array char penampung input tinggi atap
+            printf("\t\tMasukkan tinggi atap (min 2)  : "); // Prompt input tinggi atap
+            fgets(buf, sizeof(buf), stdin); // Membaca input tinggi atap
+            tinggiAtap = atoi(buf); // Mengonversi string ke integer
+            if (tinggiAtap < 2) printf("\t\t[!] Tinggi atap minimal 2!\n"); // Pesan validasi jika kurang dari 2
+        } // Menutup loop validasi tinggi atap
 
-/* ---------- 5. Data Mahasiswa ---------- */
-struct Mhs { char nama[50]; float nilai; char wkt[30]; } mhs[MAX];
-int nMhs = 0;
+        while (tinggiBadan < 1) { // Perulangan while validasi tinggi badan minimal 1
+            char buf[20]; // Array char penampung input tinggi badan
+            printf("\t\tMasukkan tinggi badan (min 1) : "); // Prompt input tinggi badan
+            fgets(buf, sizeof(buf), stdin); // Membaca input tinggi badan
+            tinggiBadan = atoi(buf); // Mengonversi string ke integer
+            if (tinggiBadan < 1) printf("\t\t[!] Tinggi badan minimal 1!\n"); // Pesan validasi jika kurang dari 1
+        } // Menutup loop validasi tinggi badan
 
-void dataMahasiswa() {
-    char nama[50];
-    int i, j, pil, n;
-    while (1) {
-        system("cls");
-        system("color 5f");
-        printf("\t\t\t=== MENU DATA NILAI MAHASISWA ===\n\t\t\t1. Tambah Data\n\t\t\t2. Lihat Data\n");
-        printf("\t\t\t3. Update Nilai\n\t\t\t4. Hapus Data\n\t\t\t5. Keluar\n");
-        pil = (int)bacaInt("\t\t\tPilih menu: ", "\t\t\tPilihan tidak valid!", 0);
-        system("cls");
-        if (pil == 1) {
-            printf("\t\t\t=== TAMBAH DATA NILAI MAHASISWA ===\n");
-            if (nMhs >= MAX) { printf("\t\t\tKapasitas penuh!\n\t\t\tTekan ENTER untuk kembali ke menu..."); getchar(); continue; }
-            n = (int)bacaInt("\t\t\tMasukkan jumlah mahasiswa yang ingin ditambah: ",
-                             "\t\t\tInput tidak valid! Masukkan angka positif.", 1);
-            for (i = 0; i < n && nMhs < MAX; i++) {
-                printf("\t\t\tMasukkan nama mahasiswa ke-%d: ", nMhs + 1);
-                bacaStr("", mhs[nMhs].nama, 50);
-                while (1) {
-                    char b[30];
-                    printf("\t\t\tMasukkan nilai mahasiswa: ");
-                    fgets(b, sizeof b, stdin);
-                    float v = atof(b);
-                    if (isdigit(b[0]) && v >= 0 && v <= 100) { mhs[nMhs].nilai = v; break; }
-                    printf("\t\t\tInput nilai tidak valid! Masukkan angka 0 - 100.\n");
-                }
-                waktu(mhs[nMhs].wkt);
-                nMhs++;
-            }
-            printf("\t\t\tData berhasil ditambahkan!\n");
-            Sleep(1000);
-        } else if (pil == 2) {
-            printf("\t\t\t=== DAFTAR NILAI MAHASISWA ===\n");
-            if (!nMhs) printf("\t\t\tBelum ada data!\n");
-            else {
-                printf("\t\t\t| No | Nama Mahasiswa      |  Nilai   |   Waktu Update            |\n");
-                for (i = 0; i < nMhs; i++)
-                    printf("\t\t\t| %-2d | %-19s | %-8.2f | %-25s |\n", i + 1, mhs[i].nama, mhs[i].nilai, mhs[i].wkt);
-            }
-            printf("\t\t\tTekan ENTER untuk kembali ke menu...");
-            getchar();
-        } else if (pil == 3) {
-            printf("\t\t\t=== UPDATE NILAI MAHASISWA ===\n");
-            bacaStr("\t\t\tMasukkan nama mahasiswa yang ingin diupdate: ", nama, 50);
-            for (i = 0; i < nMhs && strcmp(mhs[i].nama, nama); i++);
-            if (i == nMhs) printf("\t\t\tMahasiswa '%s' tidak ditemukan.\n", nama);
-            else {
-                printf("\t\t\tData ditemukan! Nilai lama: %.2f\n", mhs[i].nilai);
-                printf("\t\t\tMasukkan nilai baru: ");
-                char b[30]; fgets(b, sizeof b, stdin);
-                mhs[i].nilai = atof(b);
-                waktu(mhs[i].wkt);
-                printf("\t\t\tNilai berhasil diupdate!\n");
-            }
-            Sleep(1200);
-        } else if (pil == 4) {
-            printf("\t\t\t=== HAPUS DATA MAHASISWA ===\n");
-            bacaStr("\t\t\tMasukkan nama mahasiswa yang ingin dihapus: ", nama, 50);
-            for (i = 0; i < nMhs && strcmp(mhs[i].nama, nama); i++);
-            if (i == nMhs) printf("\t\t\tMahasiswa '%s' tidak ditemukan.\n", nama);
-            else {
-                for (j = i; j < nMhs - 1; j++) mhs[j] = mhs[j + 1];
-                nMhs--;
-                printf("\t\t\tData mahasiswa '%s' berhasil dihapus!\n", nama);
-            }
-            Sleep(1200);
-        } else if (pil == 5) {
-            printf("\t\t\tTerima kasih telah menggunakan program!\n"); Sleep(1000); return;
-        } else { printf("\t\t\tPilihan tidak valid!\n"); Sleep(800); }
-    }
-}
+        printf("\t\tMasukkan karakter pola        : "); // Prompt input karakter pembentuk rumah
+        fgets(simbolBahan, sizeof(simbolBahan), stdin); // Membaca string karakter pola
+        karakterRumah = (simbolBahan[0] != '\n' && simbolBahan[0] != '\0') ? simbolBahan[0] : '*'; // Memilih karakter pertama atau '*' sebagai default
 
-/* ---------- 6. Author ---------- */
-void author() {
-    system("cls");
-    printf("\t\t\t\t================= THE AUTHOR ===================  \n");
-    printf("\t\t\t\tNAMA \t: Pria Solo \n\t\t\t\tNIM \t: 672024001\n");
-    printf("\t\t\t\tNAMA \t: Presiden Gemoy \n\t\t\t\tNIM \t: 672025001\n");
-    printf("\t\t\t\tNAMA \t: Fufufufafa \n\t\t\t\tNIM \t: 672026001\n");
-    printf("\t\t\t\tNAMA \t: Bukamn Buzzer \n\t\t\t\tNIM \t: 672027001\n");
-    printf("\t\t\t\tNAMA \t: loh ternyta ada dua \n\t\t\t\tNIM \t: 672027002\n");
-    printf("\t\t\t\t================= THE AUTHOR ===================\n");
-    printf("Press Enter to Continue. . .");
-    getchar();
-}
+        printf("\n"); // Baris kosong sebelum menggambar pola
+        setWarnaTeks(0x2E); // Mengatur warna kuning terang untuk bagian atap
+        for (int baris = 1; baris <= tinggiAtap; baris++) { // Perulangan for luar membentuk baris atap
+            printf("\t\t"); // Indentasi tab ke kanan
+            for (int spasi = 0; spasi < tinggiAtap - baris; spasi++) { // Perulangan for mencetak spasi perataan tengah
+                printf(" "); // Mencetak spasi
+            } // Menutup loop spasi
+            for (int bintang = 0; bintang < (2 * baris - 1); bintang++) { // Perulangan for mencetak karakter atap
+                printf("%c", karakterRumah); // Mencetak karakter pola atap
+            } // Menutup loop karakter atap
+            printf("\n"); // Pindah baris setelah satu baris atap selesai
+            fflush(stdout); // Memaksa baris tampil langsung di konsol
+            Sleep(110); // Jeda 110 ms untuk efek animasi cetak per baris
+        } // Menutup loop luar atap
 
-/* ---------- 7. Exit ---------- */
-void keluar() {
-    int i;
-    system("cls");
-    printf("\n\n\t\t\t\tTERIMA KASIH KAKAK\n\t\t\t\t#FTI UKSW 2024\n\n");
-    for (i = 5; i >= 1; i--) { printf("\rClosing in %d seconds", i); Sleep(1000); }
-    exit(0);
-}
+        int lebarBadan = 2 * tinggiAtap - 1; // Menghitung lebar badan rumah sejajar dengan alas atap
+        setWarnaTeks(0x2F); // Mengatur warna putih terang untuk badan rumah
+        for (int r = 0; r < tinggiBadan; r++) { // Perulangan for luar membentuk baris badan rumah
+            printf("\t\t"); // Indentasi tab ke kanan
+            for (int c = 0; c < lebarBadan; c++) { // Perulangan for dalam membentuk kolom badan rumah
+                int diTepi = (r == 0 || r == tinggiBadan - 1 || c == 0 || c == lebarBadan - 1); // Mengecek apakah posisi berada di bingkai luar
+                int diPintu = (r >= tinggiBadan - 1 && c >= lebarBadan / 2 - 1 && c <= lebarBadan / 2); // Mengecek posisi bukaan pintu di bagian bawah tengah
+                if (diPintu) { // Percabangan if untuk bagian pintu
+                    printf(" "); // Mengosongkan bagian pintu agar terlihat seperti pintu
+                } else if (diTepi) { // Jalur else if untuk dinding tepi rumah
+                    printf("%c", karakterRumah); // Mencetak karakter dinding tepi
+                } else { // Jalur else untuk ruang dalam badan rumah
+                    printf("."); // Mencetak titik di bagian dalam badan rumah
+                } // Menutup percabangan if-else sel badan rumah
+            } // Menutup loop kolom badan rumah
+            printf("\n"); // Pindah baris setelah satu baris badan selesai
+            fflush(stdout); // Memaksa baris tampil langsung di konsol
+            Sleep(110); // Jeda 110 ms untuk animasi baris badan
+        } // Menutup loop baris badan rumah
 
-/* ---------- 8. Perpustakaan ---------- */
-struct Buku { char judul[50], penulis[50]; } bk[MAX];
-int nBk = 0;
+        while (1) { // Loop while validasi pilihan ulang atau kembali ke list menu
+            printf("\n\t\tTekan U untuk ulang, K untuk kembali ke list menu: "); // Prompt pilihan navigasi
+            fgets(tombolUlang, sizeof(tombolUlang), stdin); // Membaca input pilihan
+            char huruf = (char)toupper((unsigned char)tombolUlang[0]); // Mengubah huruf ke kapital dengan toupper()
+            if (huruf == 'U' || huruf == 'K') { // Mengecek apakah input 'U' atau 'K'
+                tombolUlang[0] = huruf; // Menyimpan huruf kapital ke elemen indeks 0
+                break; // Keluar dari loop validasi navigasi
+            } // Menutup blok if validasi huruf
+            printf("\t\t[!] Input tidak valid! Masukkan U atau K.\n"); // Pesan error jika huruf bukan U/K
+        } // Menutup loop validasi navigasi
+    } while (tombolUlang[0] == 'U'); // Mengulang fitur Rumah Pola jika pengguna memilih 'U'
+} // Menutup prosedur fiturRumahPola
 
-void perpustakaan() {
-    char j[50];
-    int i, k, pil, n;
-    while (1) {
-        system("cls");
-        printf("\t\t\t\t\t=== PERPUSTAKAAN MINI ===\n\t\t\t\t\t1. Tambah Buku\n\t\t\t\t\t2. Cari Buku\n");
-        printf("\t\t\t\t\t3. Ubah Penulis\n\t\t\t\t\t4. Hapus Buku\n\t\t\t\t\t5. Keluar\n");
-        pil = (int)bacaInt("\t\t\t\t\tPilih menu: ", "\t\t\t\t\tPilihan tidak valid!", 0);
-        system("cls");
-        if (pil == 1) {
-            printf("\t\t\t\t\tTambah Buku Baru\n");
-            n = (int)bacaInt("\t\t\t\t\tMasukkan jumlah buku: ", "\t\t\t\t\tInput tidak valid! Masukkan angka positif.", 1);
-            if (nBk + n > MAX) { printf("\t\t\t\t\tJumlah buku melebihi batas!\n\t\t\t\t\tTekan ENTER untuk kembali..."); getchar(); continue; }
-            for (i = 0; i < n; i++) {
-                printf("\t\t\t\t\tJudul buku ke-%d: ", nBk + 1);
-                bacaStr("", bk[nBk].judul, 50);
-                printf("\t\t\t\t\tPenulis buku '%s': ", bk[nBk].judul);
-                bacaStr("", bk[nBk].penulis, 50);
-                nBk++;
-            }
-            printf("\t\t\t\t\tBuku berhasil ditambahkan!\n"); Sleep(1000);
-        } else if (pil == 2) {
-            printf("\t\t\t\t\tCari Buku\n");
-            bacaStr("\t\t\t\t\tMasukkan judul buku: ", j, 50);
-            for (i = 0; i < nBk && strcmp(bk[i].judul, j); i++);
-            if (i < nBk) printf("\t\t\t\t\tJudul: %s\n\t\t\t\t\tPenulis: %s\n", bk[i].judul, bk[i].penulis);
-            else printf("\t\t\t\t\tBuku '%s' tidak ditemukan!\n", j);
-            tunggu();
-        } else if (pil == 3) {
-            printf("\t\t\t\t\tUbah Data Penulis\n");
-            bacaStr("\t\t\t\t\tMasukkan judul buku yang ingin diubah: ", j, 50);
-            for (i = 0; i < nBk && strcmp(bk[i].judul, j); i++);
-            if (i < nBk) {
-                printf("\t\t\t\t\tPenulis saat ini: %s\n", bk[i].penulis);
-                bacaStr("\t\t\t\t\tMasukkan penulis baru: ", bk[i].penulis, 50);
-                printf("\t\t\t\t\tPenulis berhasil diperbarui!\n");
-            } else printf("\t\t\t\t\tBuku '%s' tidak ditemukan!\n", j);
-            Sleep(1200);
-        } else if (pil == 4) {
-            printf("\t\t\t\t\tHapus Buku\n");
-            bacaStr("\t\t\t\t\tMasukkan judul buku yang ingin dihapus: ", j, 50);
-            for (i = 0; i < nBk && strcmp(bk[i].judul, j); i++);
-            if (i < nBk) {
-                for (k = i; k < nBk - 1; k++) bk[k] = bk[k + 1];
-                nBk--;
-                printf("\t\t\t\t\tBuku '%s' berhasil dihapus!\n", j);
-            } else printf("\t\t\t\t\tBuku '%s' tidak ditemukan!\n", j);
-            Sleep(1200);
-        } else if (pil == 5) { printf("\t\t\t\t\tTerima kasih telah menggunakan program!\n"); Sleep(1000); return; }
-        else { printf("\t\t\t\t\tPilihan tidak valid!\n"); Sleep(800); }
-    }
-}
+int hitungTotalItem(int hargaSatuan, int jumlahPorsi) { // Definisi function bertipe int dengan pass by value
+    return hargaSatuan * jumlahPorsi; // Mengembalikan hasil perkalian harga dan porsi ke pemanggil
+} // Menutup function hitungTotalItem
 
-/* ---------- 9. ATM ---------- */
-struct Nsb { char nama[50], pin[20], buat[30], upd[30]; int saldo; } ns[MAX];
-int nNs = 0;
+void fiturRestaurant() { // Definisi prosedur fitur 2: restaurant menggunakan array, function, dan waktu
+    const char *namaHidangan[6] = { // Array pointer string berisi daftar nama hidangan (indeks 1-5)
+        "", "Nasi Goreng", "Mie Goreng", "Ayam Bakar", "Es Teh Manis", "Es Jeruk"
+    }; // Menutup inisialisasi array namaHidangan
+    int hargaHidangan[6] = {0, 15000, 12000, 22000, 5000, 7000}; // Array int berisi harga masing-masing hidangan
+    int jumlahPesan[6] = {0}; // Array int inisialisasi semua elemen 0 untuk menyimpan jumlah porsi tiap menu
+    char bufAngka[20], bufKonfirmasi[10], waktuStruk[30]; // Array string untuk input dan waktu transaksi
 
-void menuNasabah(int idx) {
-    int pil;
-    long v;
-    while (1) {
-        system("cls");
-        printf("\t\t\t\t=== MENU NASABAH ===\n\t\t\t\tNama: %s\n\t\t\t\tSaldo: Rp%d\n\t\t\t\tTerakhir update: %s\n",
-               ns[idx].nama, ns[idx].saldo, ns[idx].upd);
-        printf("\t\t\t\t1. Setor Tunai\n\t\t\t\t2. Tarik Tunai\n\t\t\t\t3. Logout\n");
-        pil = (int)bacaInt("\t\t\t\tPilih menu: ", "\t\t\t\tPilihan tidak valid!", 0);
-        if (pil == 1) {
-            v = bacaInt("\t\t\t\tMasukkan jumlah setor: ", "\t\t\t\tInput tidak valid! Masukkan jumlah setor positif.", 1);
-            ns[idx].saldo += v;
-            waktu(ns[idx].upd);
-            printf("\t\t\t\tSetor berhasil! Saldo sekarang: Rp%d\n\t\t\t\tWaktu transaksi: %s\n", ns[idx].saldo, ns[idx].upd);
-            printf("\t\t\t\tTekan ENTER untuk kembali..."); getchar();
-        } else if (pil == 2) {
-            v = bacaInt("\t\t\t\tMasukkan jumlah tarik: ", "\t\t\t\tInput tidak valid! Masukkan jumlah tarik positif.", 1);
-            if (v > ns[idx].saldo) printf("\t\t\t\tSaldo tidak cukup!\n");
-            else {
-                ns[idx].saldo -= v;
-                waktu(ns[idx].upd);
-                printf("\t\t\t\tTarik berhasil! Saldo sekarang: Rp%d\n\t\t\t\tWaktu transaksi: %s\n", ns[idx].saldo, ns[idx].upd);
-            }
-            printf("\t\t\t\tTekan ENTER untuk kembali..."); getchar();
-        } else if (pil == 3) return;
-        else { printf("\t\t\t\tPilihan tidak valid!\n"); Sleep(800); }
-    }
-}
+    while (1) { // Loop while utama fitur restaurant
+        system("cls"); // Membersihkan layar konsol
+        system("color 4F"); // Mengatur latar merah (4) dan teks putih terang (F)
+        setWarnaTeks(0x4E); // Mengatur warna kuning terang di atas latar merah (0x4E)
+        printf("\n\t\t=== 2. RESTAURANT ===\n\n"); // Mencetak judul fitur restaurant
+        setWarnaTeks(0x4F); // Mengembalikan warna putih terang di atas merah
 
-void atm() {
-    char nama[50], pin[20];
-    int i, k, pil;
-    while (1) {
-        system("cls");
-        printf("\t\t\t\t=== ATM SEDERHANA ===\n\t\t\t\t1. Buka Rekening \n\t\t\t\t2. Lihat Semua Nasabah \n");
-        printf("\t\t\t\t3. Login Nasabah \n\t\t\t\t4. Hapus Rekening \n\t\t\t\t5. Keluar\n");
-        pil = (int)bacaInt("\t\t\t\tPilih menu: ", "\t\t\t\tPilihan tidak valid!", 0);
-        system("cls");
-        if (pil == 1) {
-            printf("\t\t\t\t=== BUKA REKENING BARU ===\n");
-            if (nNs >= MAX) { printf("\t\t\t\tData nasabah penuh!\n\t\t\t\tTekan ENTER untuk kembali ke menu..."); getchar(); continue; }
-            bacaStr("\t\t\t\tMasukkan nama nasabah: ", ns[nNs].nama, 50);
-            while (1) {
-                bacaStr("\t\t\t\tMasukkan PIN (tanpa spasi): ", ns[nNs].pin, 20);
-                if (!strchr(ns[nNs].pin, ' ')) break;
-                printf("\t\t\t\tPIN tidak boleh mengandung spasi!\n");
-            }
-            ns[nNs].saldo = (int)bacaInt("\t\t\t\tMasukkan saldo awal: ", "\t\t\t\tInput saldo tidak valid! Masukkan angka >= 0.", 0);
-            waktu(ns[nNs].buat);
-            strcpy(ns[nNs].upd, ns[nNs].buat);
-            printf("\t\t\t\tRekening atas nama '%s' berhasil dibuat!\n", ns[nNs].nama);
-            nNs++;
-            Sleep(1200);
-        } else if (pil == 2) {
-            printf("\t\t\t\t=== DAFTAR NASABAH (ADMIN) ===\n");
-            if (!nNs) printf("\t\t\t\tBelum ada nasabah.\n");
-            else {
-                printf("\t\t\t| No | Nama Nasabah        |   Saldo    |   Waktu Buat      |  Terakhir Update  |\n");
-                for (i = 0; i < nNs; i++)
-                    printf("\t\t\t| %-2d | %-19s | %-10d | %-17s | %-17s |\n", i + 1, ns[i].nama, ns[i].saldo, ns[i].buat, ns[i].upd);
-            }
-            tunggu();
-        } else if (pil == 3) {
-            printf("\t\t\t\t=== LOGIN NASABAH ===\n");
-            bacaStr("\t\t\t\tMasukkan nama: ", nama, 50);
-            bacaStr("\t\t\t\tMasukkan PIN: ", pin, 20);
-            for (i = 0; i < nNs && (strcmp(ns[i].nama, nama) || strcmp(ns[i].pin, pin)); i++);
-            if (i < nNs) {
-                printf("\t\t\t\tLogin berhasil! Selamat datang, %s.\n\t\t\t\tTekan ENTER untuk lanjut...", ns[i].nama);
-                getchar();
-                menuNasabah(i);
-            } else { printf("\t\t\t\tNama atau PIN salah!\n\t\t\t\tTekan ENTER untuk kembali..."); getchar(); }
-        } else if (pil == 4) {
-            printf("\t\t\t\t=== HAPUS REKENING ===\n");
-            bacaStr("\t\t\t\tMasukkan nama: ", nama, 50);
-            bacaStr("\t\t\t\tMasukkan PIN: ", pin, 20);
-            for (i = 0; i < nNs && (strcmp(ns[i].nama, nama) || strcmp(ns[i].pin, pin)); i++);
-            if (i < nNs) {
-                for (k = i; k < nNs - 1; k++) ns[k] = ns[k + 1];
-                nNs--;
-                printf("\t\t\t\tRekening '%s' berhasil dihapus!\n", nama);
-            } else printf("\t\t\t\tNama atau PIN salah! Rekening tidak ditemukan.\n");
-            Sleep(1200);
-        } else if (pil == 5) { printf("\t\t\t\tTerima kasih telah menggunakan ATM!\n"); Sleep(1000); return; }
-        else { printf("\t\t\t\tPilihan tidak valid!\n"); Sleep(800); }
-    }
-}
+        for (int idx = 1; idx <= 5; idx++) { // Perulangan for menampilkan hidangan indeks 1 sampai 5 tanpa garis tabel
+            printf("\t\t%d. %-16s Rp %d\n", idx, namaHidangan[idx], hargaHidangan[idx]); // Mencetak daftar menu restoran
+        } // Menutup loop tampilan menu restoran
+        printf("\n\t\t88. Reset Pesanan | 99. Cetak Struk & Selesai\n\n"); // Menampilkan opsi aksi transaksi
 
-/* ---------- 10. Tiket BUS ---------- */
-struct Tkt { char nama[50], tujuan[50], pesan[30], upd[30]; int jml; } tk[MAX];
-int nTk = 0;
+        printf("\t\tPilih nomor menu / aksi : "); // Prompt input nomor menu atau aksi
+        fgets(bufAngka, sizeof(bufAngka), stdin); // Membaca input pilihan
+        int kodePilihan = atoi(bufAngka); // Mengonversi input string ke integer
 
-void tiketBus() {
-    char nama[50];
-    int i, k, pil;
-    while (1) {
-        system("cls");
-        system("color 3F");
-        printf("\t\t\t      PROGRAM TIKET BUS SEDERHANA\n\t\t\t1. Pesan Tiket \n\t\t\t2. Lihat Semua Tiket \n");
-        printf("\t\t\t3. Ubah Data Tiket \n\t\t\t4. Batalkan Tiket \n\t\t\t5. Keluar\n");
-        pil = (int)bacaInt("\t\t\tPilih menu: ", "Pilihan tidak valid!", 0);
-        system("cls");
-        if (pil == 1) {
-            system("color 2F");
-            printf("=== PESAN TIKET BARU ===\n");
-            if (nTk >= MAX) { printf("Data sudah penuh!\n"); tunggu(); continue; }
-            bacaStr("Masukkan nama penumpang: ", tk[nTk].nama, 50);
-            bacaStr("Masukkan tujuan: ", tk[nTk].tujuan, 50);
-            tk[nTk].jml = (int)bacaInt("Masukkan jumlah tiket: ", "Input tidak valid! Masukkan jumlah tiket positif.", 1);
-            waktu(tk[nTk].pesan);
-            strcpy(tk[nTk].upd, tk[nTk].pesan);
-            nTk++;
-            printf("Tiket berhasil dipesan!\n"); Sleep(1000);
-        } else if (pil == 2) {
-            system("color 1F");
-            printf("=== DAFTAR PENUMPANG ===\n");
-            printf("| No | Nama Penumpang  | Tujuan          | Jumlah Tiket    | Waktu Pemesanan             | Terakhir Update             |\n");
-            if (!nTk) printf("|                           Belum ada data tiket!                                       |\n");
-            for (i = 0; i < nTk; i++)
-                printf("| %-2d | %-15s | %-15s | %-15d | %-27s | %-27s |\n", i + 1, tk[i].nama, tk[i].tujuan, tk[i].jml, tk[i].pesan, tk[i].upd);
-            printf("\nTekan ENTER untuk kembali..."); getchar();
-        } else if (pil == 3) {
-            system("color 6F");
-            printf("=== UBAH DATA TIKET ===\n");
-            bacaStr("Masukkan nama penumpang yang ingin diubah: ", nama, 50);
-            for (i = 0; i < nTk && strcmp(tk[i].nama, nama); i++);
-            if (i == nTk) printf("Penumpang tidak ditemukan.\n");
-            else {
-                bacaStr("Masukkan tujuan baru: ", tk[i].tujuan, 50);
-                tk[i].jml = (int)bacaInt("Masukkan jumlah tiket baru: ", "Input tidak valid! Masukkan jumlah tiket positif.", 1);
-                waktu(tk[i].upd);
-                printf("Data berhasil diperbarui!\n");
-            }
-            Sleep(1200);
-        } else if (pil == 4) {
-            system("color 4F");
-            printf("=== BATALKAN TIKET ===\n");
-            bacaStr("Masukkan nama penumpang yang ingin dihapus: ", nama, 50);
-            for (i = 0; i < nTk && strcmp(tk[i].nama, nama); i++);
-            if (i == nTk) printf("Penumpang tidak ditemukan.\n");
-            else {
-                for (k = i; k < nTk - 1; k++) tk[k] = tk[k + 1];
-                nTk--;
-                printf("Tiket berhasil dibatalkan!\n");
-            }
-            Sleep(1200);
-        } else if (pil == 5) { printf("Terima kasih telah menggunakan layanan kami!\n"); Sleep(1000); return; }
-        else { printf("Pilihan tidak valid!\n"); Sleep(800); }
-    }
-}
+        if (kodePilihan >= 1 && kodePilihan <= 5) { // Percabangan if jika memilih hidangan 1 sampai 5
+            printf("\t\tMasukkan jumlah porsi   : "); // Prompt input jumlah porsi
+            fgets(bufAngka, sizeof(bufAngka), stdin); // Membaca jumlah porsi
+            int porsi = atoi(bufAngka); // Mengonversi jumlah porsi ke integer
+            if (porsi > 0) { // Validasi jumlah porsi harus lebih dari 0
+                jumlahPesan[kodePilihan] += porsi; // Menambahkan porsi ke array jumlahPesan memakai +=
+                setWarnaTeks(0x4A); // Mengatur warna hijau terang di atas merah
+                printf("\t\t[OK] %s x%d ditambahkan.\n", namaHidangan[kodePilihan], porsi); // Konfirmasi penambahan item
+                setWarnaTeks(0x4F); // Mengembalikan warna standar
+                Sleep(700); // Jeda singkat agar notifikasi terbaca
+            } else { // Jalur else jika porsi <= 0
+                printf("\t\t[!] Jumlah porsi harus lebih dari 0!\n"); // Pesan jumlah porsi tidak valid
+                Sleep(800); // Jeda singkat
+            } // Menutup blok if validasi porsi
+        } else if (kodePilihan == 88) { // Cabang reset seluruh jumlah pesanan menjadi 0
+            for (int idx = 1; idx <= 5; idx++) { // Perulangan for mengosongkan array jumlahPesan
+                jumlahPesan[idx] = 0; // Mengatur ulang jumlah pesanan ke 0
+            } // Menutup loop reset
+            printf("\t\tPesanan berhasil direset!\n"); // Pesan konfirmasi reset
+            Sleep(800); // Jeda singkat
+        } else if (kodePilihan == 99) { // Cabang cetak struk dan menyelesaikan pesanan
+            long totalTagihan = 0; // Variabel long untuk menampung akumulasi total tagihan
+            ambilWaktuSekarang(waktuStruk, sizeof(waktuStruk)); // Mengambil waktu transaksi saat ini
+            system("cls"); // Membersihkan layar untuk menampilkan struk
+            setWarnaTeks(0x4E); // Mengatur warna kuning terang pada struk
+            printf("\n\t\tSTRUK PEMBAYARAN\n"); // Judul struk pembayaran tanpa garis pembatas
+            printf("\t\tWaktu: %s\n\n", waktuStruk); // Menampilkan timestamp transaksi
+            setWarnaTeks(0x4F); // Mengembalikan warna putih terang
 
-/* ---------- 11. Hotel ---------- */
-struct Tamu { char nama[50], pesan[30], upd[30]; int kamar, lama; } tm_[MAX];
-int nTm = 0;
+            for (int idx = 1; idx <= 5; idx++) { // Perulangan for mencetak item yang dipesan saja
+                if (jumlahPesan[idx] > 0) { // Mengecek apakah item ini dipesan
+                    int subtotalItem = hitungTotalItem(hargaHidangan[idx], jumlahPesan[idx]); // Memanggil function hitungTotalItem
+                    totalTagihan += subtotalItem; // Menambahkan subtotalItem ke totalTagihan
+                    printf("\t\t%-16s x%-2d = Rp %ld\n", namaHidangan[idx], jumlahPesan[idx], subtotalItem); // Mencetak rincian baris struk
+                } // Menutup blok if jumlahPesan > 0
+            } // Menutup loop pencetakan item struk
 
-void hotel() {
-    char nama[50];
-    int i, k, pil;
-    while (1) {
-        system("cls");
-        printf("\t\t\t      PROGRAM HOTEL SEDERHANA\n\t\t\t1. Tambah Tamu \n\t\t\t2. Lihat Semua Tamu \n");
-        printf("\t\t\t3. Ubah Lama Menginap \n\t\t\t4. Check-Out / Hapus Tamu \n\t\t\t5. Keluar\n");
-        pil = (int)bacaInt("\t\t\tPilih menu: ", "Pilihan tidak valid!", 0);
-        system("cls");
-        if (pil == 1) {
-            printf("=== TAMBAH TAMU BARU ===\n");
-            if (nTm >= MAX) { printf("Data sudah penuh!\n"); tunggu(); continue; }
-            bacaStr("Masukkan nama tamu: ", tm_[nTm].nama, 50);
-            tm_[nTm].kamar = (int)bacaInt("Masukkan nomor kamar: ", "Input tidak valid! Masukkan nomor kamar positif.", 1);
-            tm_[nTm].lama = (int)bacaInt("Masukkan lama menginap (hari): ", "Input tidak valid! Masukkan lama menginap positif.", 1);
-            waktu(tm_[nTm].pesan);
-            strcpy(tm_[nTm].upd, tm_[nTm].pesan);
-            nTm++;
-            printf("Tamu berhasil ditambahkan!\n"); Sleep(1000);
-        } else if (pil == 2) {
-            printf("=== DAFTAR TAMU MENGINAP ===\n");
-            if (!nTm) printf("Belum ada tamu yang menginap.\n");
-            else {
-                printf("| No | Nama Tamu       | Kamar    | Lama Menginap   | Waktu Pemesanan             | Terakhir Update             |\n");
-                for (i = 0; i < nTm; i++)
-                    printf("| %-2d | %-15s | %-8d | %-15d | %-27s | %-27s |\n", i + 1, tm_[i].nama, tm_[i].kamar, tm_[i].lama, tm_[i].pesan, tm_[i].upd);
-            }
-            tunggu();
-        } else if (pil == 3) {
-            printf("=== UBAH DATA TAMU ===\n");
-            bacaStr("Masukkan nama tamu yang ingin diubah: ", nama, 50);
-            for (i = 0; i < nTm && strcmp(tm_[i].nama, nama); i++);
-            if (i == nTm) printf("Tamu tidak ditemukan.\n");
-            else {
-                tm_[i].lama = (int)bacaInt("Masukkan lama menginap baru (hari): ", "Input tidak valid! Masukkan lama menginap positif.", 1);
-                waktu(tm_[i].upd);
-                printf("Data berhasil diperbarui!\n");
-            }
-            Sleep(1200);
-        } else if (pil == 4) {
-            printf("=== CHECK-OUT TAMU ===\n");
-            bacaStr("Masukkan nama tamu yang ingin check-out: ", nama, 50);
-            for (i = 0; i < nTm && strcmp(tm_[i].nama, nama); i++);
-            if (i == nTm) printf("Tamu tidak ditemukan.\n");
-            else {
-                for (k = i; k < nTm - 1; k++) tm_[k] = tm_[k + 1];
-                nTm--;
-                printf("Tamu '%s' berhasil check-out!\n", nama);
-            }
-            Sleep(1200);
-        } else if (pil == 5) { printf("Terima kasih telah menggunakan sistem hotel!\n"); Sleep(1000); return; }
-        else { printf("Pilihan tidak valid!\n"); Sleep(800); }
-    }
-}
+            printf("\n\t\tTotal Bayar : Rp %ld\n\n", totalTagihan); // Menampilkan total akhir pembayaran
+            printf("\t\tKembali ke list menu? (Y/T) : "); // Menanyakan apakah ingin langsung kembali ke list menu
+            fgets(bufKonfirmasi, sizeof(bufKonfirmasi), stdin); // Membaca jawaban konfirmasi
+            if (tolower((unsigned char)bufKonfirmasi[0]) == 'y') { // Mengecek jika jawaban 'y' atau 'Y'
+                return; // Keluar dari prosedur restaurant dan kembali ke list menu
+            } // Menutup blok if konfirmasi keluar
+        } else { // Jalur else jika nomor menu di luar pilihan yang tersedia
+            printf("\t\t[!] Menu tidak tersedia!\n"); // Pesan menu tidak tersedia
+            Sleep(800); // Jeda singkat
+        } // Menutup blok percabangan pilihan menu restoran
+    } // Menutup loop while fiturRestaurant
+} // Menutup prosedur fiturRestaurant
 
-/* ---------- 12. Penitipan Hewan ---------- */
-struct Hwn { char nama[50], jenis[50], titip[30], upd[30]; int lama; } hw[MAX];
-int nHw = 0;
+void fiturBatuGuntingKertas() { // Definisi prosedur fitur 3: Batu Gunting Kertas dengan animasi suit
+    const char *labelSuit[4] = {"", "Batu", "Gunting", "Kertas"}; // Array pointer string nama pilihan suit (indeks 1-3)
+    char bufPilihan[15], bufMainLagi[10]; // Array string untuk input pilihan dan main ulang
 
-void penitipanHewan() {
-    char nama[50];
-    int i, k, pil;
-    while (1) {
-        system("cls");
-        printf("\t\t\t=== SISTEM PENITIPAN HEWAN ===\n\t\t\t1. Tambah Data \n\t\t\t2. Lihat Data \n");
-        printf("\t\t\t3. Ubah Data \n\t\t\t4. Hapus Data \n\t\t\t5. Keluar\n");
-        pil = (int)bacaInt("\t\t\tPilih menu: ", "\t\t\tPilihan tidak valid!", 0);
-        system("cls");
-        if (pil == 1) {
-            printf("\t\t\t=== TAMBAH DATA PENITIPAN HEWAN ===\n");
-            if (nHw >= MAX) { printf("\t\t\tData penitipan penuh!\n\t\t\tTekan ENTER untuk kembali..."); getchar(); continue; }
-            printf("\t\t\tBiaya Penitipan Rp20.000 per hari\n");
-            bacaStr("\t\t\tMasukkan nama hewan: ", hw[nHw].nama, 50);
-            bacaStr("\t\t\tMasukkan jenis hewan: ", hw[nHw].jenis, 50);
-            hw[nHw].lama = (int)bacaInt("\t\t\tMasukkan lama penitipan (hari): ", "\t\t\tInput tidak valid! Masukkan lama penitipan positif.", 1);
-            waktu(hw[nHw].titip);
-            strcpy(hw[nHw].upd, hw[nHw].titip);
-            printf("\t\t\tData '%s' berhasil ditambahkan!\n\t\t\tTotal biaya: Rp%d\n", hw[nHw].nama, hw[nHw].lama * 20000);
-            nHw++;
-            Sleep(1500);
-        } else if (pil == 2) {
-            printf("\t\t\t=== DAFTAR HEWAN YANG DITITIPKAN ===\n");
-            if (!nHw) printf("Belum ada data penitipan.\n");
-            else {
-                printf("| No | Nama Hewan      | Jenis Hewan     | Lama Titip (hr) | Waktu Titip                 | Terakhir Update             |\n");
-                for (i = 0; i < nHw; i++)
-                    printf("| %-2d | %-15s | %-15s | %-15d | %-27s | %-27s |\n", i + 1, hw[i].nama, hw[i].jenis, hw[i].lama, hw[i].titip, hw[i].upd);
-            }
-            tunggu();
-        } else if (pil == 3) {
-            printf("\t\t\t=== UBAH DATA PENITIPAN ===\n");
-            bacaStr("\t\t\tMasukkan nama hewan yang ingin diubah: ", nama, 50);
-            for (i = 0; i < nHw && strcmp(hw[i].nama, nama); i++);
-            if (i == nHw) printf("\t\t\tHewan tidak ditemukan!\n");
-            else {
-                hw[i].lama = (int)bacaInt("\t\t\tMasukkan lama penitipan baru (hari): ", "\t\t\tInput tidak valid! Masukkan lama penitipan positif.", 1);
-                waktu(hw[i].upd);
-                printf("\t\t\tData '%s' berhasil diperbarui!\n\t\t\tBiaya sekarang: Rp%d\n", hw[i].nama, hw[i].lama * 20000);
-            }
-            Sleep(1500);
-        } else if (pil == 4) {
-            printf("\t\t\t=== HAPUS DATA PENITIPAN ===\n");
-            bacaStr("\t\t\tMasukkan nama hewan yang ingin dihapus: ", nama, 50);
-            for (i = 0; i < nHw && strcmp(hw[i].nama, nama); i++);
-            if (i == nHw) printf("\t\t\tData tidak ditemukan!\n");
-            else {
-                for (k = i; k < nHw - 1; k++) hw[k] = hw[k + 1];
-                nHw--;
-                printf("\t\t\tData '%s' berhasil dihapus!\n", nama);
-            }
-            Sleep(1200);
-        } else if (pil == 5) { printf("\t\t\tTerima kasih telah menggunakan layanan penitipan!\n"); Sleep(1000); return; }
-        else { printf("\t\t\tPilihan tidak valid!\n"); Sleep(800); }
-    }
-}
+    srand((unsigned int)time(NULL)); // Menginisialisasi seed generator angka acak berdasarkan waktu saat ini
 
-/* ---------- menu utama ---------- */
-int main() {
-    int pil;
-    login();
-    loading();
-    while (1) {
-        system("cls");
-        system("color 1f");
-        printf("\n\t\t\t\t\t*******************************************************\n");
-        printf("\t\t\t\t\t*                      KELOMPOK                       *\n");
-        printf("\t\t\t\t\t*                       Menu :                        *\n");
-        printf("\t\t\t\t\t* 1. Rumah Pola                                       *\n");
-        printf("\t\t\t\t\t* 2. Restaurant                                       *\n");
-        printf("\t\t\t\t\t* 3. Batu Gunting Kertas                              *\n");
-        printf("\t\t\t\t\t* 4. Bendera                                          *\n");
-        printf("\t\t\t\t\t* 5. Data Mahasiswa                                   *\n");
-        printf("\t\t\t\t\t* 6. Author                                           *\n");
-        printf("\t\t\t\t\t* 7. Exit                                             *\n");
-        printf("\t\t\t\t\t*******************************************************\n");
-        printf("\t\t\t\t\tPilihan : ");
-        char b[20];
-        fgets(b, sizeof b, stdin);
-        pil = atoi(b);
-        printf("\t\t\t\t\t\tLoading");
-        for (int i = 0; i < 3; i++) { Sleep(300); printf("."); }
-        switch (pil) {
-            case 1: rumahPola(); break;
-            case 2: restaurant(); break;
-            case 3: bgk(); break;
-            case 4: bendera(); break;
-            case 5: dataMahasiswa(); break;
-            case 6: author(); break;
-            case 7: keluar(); break;
-            default: printf("\n\t\t\t\t\tPilihan tidak tersedia, coba lagi.\n"); Sleep(1200);
-        }
-    }
-    return 0;
-}
+    do { // Perulangan do-while agar pemain bisa bermain berulang kali
+        system("cls"); // Membersihkan layar konsol
+        system("color 3F"); // Mengatur latar aqua/cyan (3) dan teks putih terang (F)
+        setWarnaTeks(0x3E); // Mengatur warna kuning terang pada header permainan
+        printf("\n\t\t=== 3. BATU GUNTING KERTAS ===\n\n"); // Mencetak judul fitur
+        setWarnaTeks(0x3F); // Mengembalikan warna putih terang di atas cyan
+
+        printf("\t\t1. Batu\n"); // Pilihan 1
+        printf("\t\t2. Gunting\n"); // Pilihan 2
+        printf("\t\t3. Kertas\n"); // Pilihan 3
+        printf("\t\tMasukkan pilihan (1-3) : "); // Prompt input pilihan pemain
+        fgets(bufPilihan, sizeof(bufPilihan), stdin); // Membaca input pilihan pemain
+        int pilihanPemain = atoi(bufPilihan); // Mengonversi input ke integer
+
+        if (pilihanPemain < 1 || pilihanPemain > 3) { // Validasi pilihan agar berada di antara 1 sampai 3
+            printf("\t\t[!] Pilihan tidak valid!\n"); // Pesan error pilihan di luar rentang
+            Sleep(800); // Jeda singkat
+            continue; // Mengulang putaran permainan
+        } // Menutup blok if validasi pilihanPemain
+
+        printf("\n\t\t"); // Indentasi sebelum animasi suit
+        const char *tahapan[] = {"Suit...", "Batu...", "Gunting...", "Kertas..."}; // Array string tahapan animasi
+        for (int t = 0; t < 4; t++) { // Perulangan for menampilkan 4 tahap animasi suit
+            setWarnaTeks(0x3E); // Mengatur warna kuning terang untuk teks animasi
+            printf("%s ", tahapan[t]); // Mencetak tahapan animasi
+            setWarnaTeks(0x3F); // Mengembalikan warna standar
+            fflush(stdout); // Memaksa teks animasi muncul langsung
+            Sleep(220); // Jeda 220 ms antar tahap
+        } // Menutup loop animasi tahapan
+        printf("\n\n"); // Pindah dua baris setelah animasi selesai
+
+        int pilihanKomputer = (rand() % 3) + 1; // Menghasilkan pilihan acak komputer 1 sampai 3 menggunakan modulo (%)
+        printf("\t\tPilihan Kamu     : %s\n", labelSuit[pilihanPemain]); // Menampilkan pilihan pemain
+        printf("\t\tPilihan Komputer : %s\n", labelSuit[pilihanKomputer]); // Menampilkan pilihan komputer
+
+        if (pilihanPemain == pilihanKomputer) { // Percabangan if jika hasil seri
+            setWarnaTeks(0x3E); // Mengatur warna kuning terang untuk hasil seri
+            printf("\t\tHasil            : SERI!\n"); // Mencetak hasil seri
+        } else if ((pilihanPemain == 1 && pilihanKomputer == 2) || // Batu (1) mengalahkan Gunting (2)
+                   (pilihanPemain == 2 && pilihanKomputer == 3) || // Gunting (2) mengalahkan Kertas (3)
+                   (pilihanPemain == 3 && pilihanKomputer == 1)) { // Kertas (3) mengalahkan Batu (1)
+            setWarnaTeks(0x3A); // Mengatur warna hijau terang untuk hasil menang
+            printf("\t\tHasil            : KAMU MENANG!\n"); // Mencetak hasil menang
+        } else { // Jalur else jika pemain kalah
+            setWarnaTeks(0x3C); // Mengatur warna merah terang untuk hasil kalah
+            printf("\t\tHasil            : KOMPUTER MENANG!\n"); // Mencetak hasil kalah
+        } // Menutup blok percabangan hasil suit
+        setWarnaTeks(0x3F); // Mengembalikan warna standar fitur
+
+        printf("\n\t\tMain lagi? (Y/T) : "); // Prompt tanya main lagi
+        fgets(bufMainLagi, sizeof(bufMainLagi), stdin); // Membaca jawaban main lagi
+    } while (tolower((unsigned char)bufMainLagi[0]) == 'y'); // Mengulang jika pengguna menjawab 'y' atau 'Y'
+} // Menutup prosedur fiturBatuGuntingKertas
+
+void fiturBendera() { // Definisi prosedur fitur 4: Bendera polos tanpa garis outline dan warna menyatu
+    char bufTinggi[20]; // Array char menampung input tinggi per bagian bendera
+    system("cls"); // Membersihkan layar konsol sebelum menggambar bendera
+    system("color 0F"); // Mengatur latar belakang hitam (0) dan teks putih terang (F)
+
+    setWarnaTeks(0x0B); // Mengatur warna cyan terang pada judul fitur
+    printf("\n\t\t=== 4. BENDERA ===\n\n"); // Mencetak judul fitur Bendera
+    setWarnaTeks(0x0F); // Mengembalikan warna standar konsol
+
+    printf("\t\tMasukkan tinggi tiap bagian (min 1) : "); // Prompt tinggi bagian atas dan bawah bendera
+    fgets(bufTinggi, sizeof(bufTinggi), stdin); // Membaca input tinggi bendera
+    int tinggiBagian = atoi(bufTinggi); // Mengonversi input string menjadi integer
+    if (tinggiBagian < 1) tinggiBagian = 3; // Menetapkan tinggi default 3 jika input kurang dari 1
+
+    int lebarBendera = tinggiBagian * 6; // Menghitung lebar bendera proporsional terhadap tinggi
+    printf("\n"); // Memberi baris kosong sebelum menggambar bendera
+
+    for (int b = 0; b < tinggiBagian; b++) { // Perulangan for mencetak bagian atas bendera tanpa garis outline
+        printf("\t\t"); // Indentasi tab ke kanan
+        setWarnaTeks(0xCF); // Mengatur latar merah terang (C) dan teks putih (F)
+        for (int k = 0; k < lebarBendera; k++) printf(" "); // Mencetak blok warna bagian atas selebar bendera
+        setWarnaTeks(0x0F); // Mengembalikan warna konsol standar
+        printf("\n"); // Pindah baris setelah satu baris bagian atas
+        fflush(stdout); // Memaksa baris langsung tampil di konsol
+        Sleep(100); // Jeda 100 ms untuk efek animasi baris demi baris
+    } // Menutup loop bagian atas bendera
+
+    for (int b = 0; b < tinggiBagian; b++) { // Perulangan for mencetak bagian bawah menyatu langsung tanpa garis pembatas
+        printf("\t\t"); // Indentasi tab ke kanan
+        setWarnaTeks(0xF0); // Mengatur latar putih terang (F) dan teks hitam (0)
+        for (int k = 0; k < lebarBendera; k++) printf(" "); // Mencetak blok warna bagian bawah selebar bendera
+        setWarnaTeks(0x0F); // Mengembalikan warna konsol standar
+        printf("\n"); // Pindah baris setelah satu baris bagian bawah
+        fflush(stdout); // Memaksa baris langsung tampil di konsol
+        Sleep(100); // Jeda 100 ms untuk efek animasi baris demi baris
+    } // Menutup loop bagian bawah bendera
+
+    printf("\n"); // Memberi baris kosong setelah gambar bendera
+    jedaEnter("\t\tTekan ENTER untuk kembali ke list menu..."); // Menahan layar hingga tombol Enter ditekan
+} // Menutup prosedur fiturBendera
+
+typedef struct { // Mendefinisikan tipe struktur data Mahasiswa menggunakan typedef struct
+    char nim[20]; // Field string menyimpan NIM mahasiswa
+    char nama[40]; // Field string menyimpan nama mahasiswa
+    float ipk; // Field float menyimpan nilai IPK mahasiswa
+    char waktuCatat[30]; // Field string menyimpan waktu pencatatan data
+} Mahasiswa; // Nama alias struktur Mahasiswa
+
+void fiturDataMahasiswa() { // Definisi prosedur fitur 5: data mahasiswa dengan array struct dan file handling
+    Mahasiswa daftarMhs[KAPASITAS_DATA]; // Array bertipe struktur Mahasiswa untuk menampung data di memori
+    int jumlahMhs = 0; // Variabel penghitung jumlah data mahasiswa yang tersimpan di array
+    char bufMenu[15], bufAngka[20]; // Array string untuk membaca pilihan menu dan input angka
+
+    while (1) { // Loop while utama sub-menu data mahasiswa
+        system("cls"); // Membersihkan layar konsol
+        system("color 5F"); // Mengatur latar ungu (5) dan teks putih terang (F)
+        setWarnaTeks(0x5E); // Mengatur warna kuning terang pada header fitur
+        printf("\n\t\t=== 5. DATA MAHASISWA ===\n\n"); // Mencetak judul fitur data mahasiswa
+        setWarnaTeks(0x5F); // Mengembalikan warna standar fitur
+
+        printf("\t\t1. Tambah & Simpan ke File\n"); // Opsi 1: input data lalu simpan ke file teks
+        printf("\t\t2. Tampilkan Data di Memori\n"); // Opsi 2: tampilkan data dari array struct
+        printf("\t\t3. Baca Riwayat dari File (data_mhs.txt)\n"); // Opsi 3: baca isi file teks menggunakan fopen("r")
+        printf("\t\t4. Kembali ke List Menu\n"); // Opsi 4: keluar ke menu utama
+        printf("\t\tPilih aksi (1-4) : "); // Prompt input aksi sub-menu
+        fgets(bufMenu, sizeof(bufMenu), stdin); // Membaca input pilihan sub-menu
+        int aksi = atoi(bufMenu); // Mengonversi input ke integer
+
+        if (aksi == 1) { // Cabang tambah data mahasiswa dan simpan ke file
+            if (jumlahMhs >= KAPASITAS_DATA) { // Mengecek apakah array sudah mencapai batas maksimum
+                printf("\t\t[!] Kapasitas data penuh!\n"); // Pesan kapasitas penuh
+                Sleep(900); // Jeda singkat
+                continue; // Kembali ke awal loop sub-menu
+            } // Menutup blok if kapasitas penuh
+
+            printf("\t\tMasukkan NIM         : "); // Prompt input NIM
+            fgets(daftarMhs[jumlahMhs].nim, sizeof(daftarMhs[jumlahMhs].nim), stdin); // Membaca NIM ke field struct
+            daftarMhs[jumlahMhs].nim[strcspn(daftarMhs[jumlahMhs].nim, "\r\n")] = '\0'; // Menghapus newline pada NIM
+
+            printf("\t\tMasukkan Nama        : "); // Prompt input nama mahasiswa
+            fgets(daftarMhs[jumlahMhs].nama, sizeof(daftarMhs[jumlahMhs].nama), stdin); // Membaca nama lengkap ke field struct
+            daftarMhs[jumlahMhs].nama[strcspn(daftarMhs[jumlahMhs].nama, "\r\n")] = '\0'; // Menghapus newline pada nama
+
+            printf("\t\tMasukkan IPK (0-4)   : "); // Prompt input IPK
+            fgets(bufAngka, sizeof(bufAngka), stdin); // Membaca input IPK sebagai string
+            float nilaiIpk = (float)atof(bufAngka); // Mengonversi string ke float menggunakan atof()
+            if (nilaiIpk < 0.0f) nilaiIpk = 0.0f; // Membatasi nilai minimum IPK ke 0.0
+            if (nilaiIpk > 4.0f) nilaiIpk = 4.0f; // Membatasi nilai maksimum IPK ke 4.0
+            daftarMhs[jumlahMhs].ipk = nilaiIpk; // Menyimpan IPK yang sudah divalidasi ke field struct
+
+            ambilWaktuSekarang(daftarMhs[jumlahMhs].waktuCatat, sizeof(daftarMhs[jumlahMhs].waktuCatat)); // Mencatat waktu input data
+
+            FILE *berkas = fopen("data_mhs.txt", "a"); // Membuka file teks dengan mode "a" (append) agar data lama aman
+            if (berkas != NULL) { // Memeriksa apakah file berhasil dibuka sebelum ditulis
+                fprintf(berkas, "%s | %s | %.2f | %s\n", // Menulis satu baris data terformat ke file teks
+                        daftarMhs[jumlahMhs].nim,
+                        daftarMhs[jumlahMhs].nama,
+                        daftarMhs[jumlahMhs].ipk,
+                        daftarMhs[jumlahMhs].waktuCatat); // Argumen nilai field yang ditulis ke file
+                fclose(berkas); // Menutup file agar perubahan tersimpan permanen di disk
+            } // Menutup blok if berkas != NULL
+
+            jumlahMhs++; // Menambah jumlah data mahasiswa di memori sebanyak 1
+            animasiTitik("\t\tMenyimpan data"); // Animasi proses penyimpanan
+            setWarnaTeks(0x5A); // Mengatur warna hijau terang pada pesan berhasil
+            printf("\t\tData berhasil ditambahkan dan disimpan!\n"); // Notifikasi sukses
+            setWarnaTeks(0x5F); // Mengembalikan warna standar
+            Sleep(900); // Jeda singkat
+        } else if (aksi == 2) { // Cabang menampilkan data mahasiswa yang tersimpan di array
+            printf("\n\t\t=== DATA DI MEMORI ===\n"); // Header daftar data memori
+            if (jumlahMhs == 0) { // Mengecek jika belum ada data di array
+                printf("\t\tBelum ada data mahasiswa di sesi ini.\n"); // Pesan data kosong
+            } else { // Jalur else jika terdapat data mahasiswa
+                for (int idx = 0; idx < jumlahMhs; idx++) { // Perulangan for menelusuri seluruh elemen array
+                    printf("\t\t%d. [%s] %s - IPK: %.2f (%s)\n", // Mencetak data mahasiswa ke-idx
+                           idx + 1, daftarMhs[idx].nim, daftarMhs[idx].nama,
+                           daftarMhs[idx].ipk, daftarMhs[idx].waktuCatat); // Argumen cetak field struct
+                } // Menutup loop tampilan data memori
+            } // Menutup blok if-else jumlahMhs == 0
+            printf("\n"); // Baris kosong
+            jedaEnter("\t\tTekan ENTER untuk melanjutkan..."); // Menahan layar hingga tombol Enter ditekan
+        } else if (aksi == 3) { // Cabang membaca isi berkas data_mhs.txt
+            FILE *berkasBaca = fopen("data_mhs.txt", "r"); // Membuka file teks dengan mode "r" (read)
+            printf("\n\t\t=== ISI FILE data_mhs.txt ===\n"); // Header isi file
+            if (berkasBaca == NULL) { // Mengecek jika file belum ada atau gagal dibuka
+                printf("\t\tFile data_mhs.txt belum tersedia.\n"); // Pesan file tidak ditemukan
+            } else { // Jalur else jika file berhasil dibuka
+                char barisFile[150]; // Array char menampung satu baris isi file
+                while (fgets(barisFile, sizeof(barisFile), berkasBaca) != NULL) { // Membaca baris demi baris sampai EOF
+                    printf("\t\t%s", barisFile); // Mencetak baris dari file ke layar
+                } // Menutup loop pembacaan file
+                fclose(berkasBaca); // Menutup file setelah selesai dibaca
+            } // Menutup blok if-else berkasBaca
+            printf("\n"); // Baris kosong
+            jedaEnter("\t\tTekan ENTER untuk melanjutkan..."); // Menahan layar hingga tombol Enter ditekan
+        } else if (aksi == 4) { // Cabang keluar dari sub-menu data mahasiswa ke list menu utama
+            return; // Kembali ke menu utama
+        } else { // Jalur else jika pilihan sub-menu tidak valid
+            printf("\t\t[!] Pilihan tidak tersedia!\n"); // Pesan pilihan tidak valid
+            Sleep(800); // Jeda singkat
+        } // Menutup blok percabangan sub-menu data mahasiswa
+    } // Menutup loop while fiturDataMahasiswa
+} // Menutup prosedur fiturDataMahasiswa
+
+void fiturAuthor() { // Definisi prosedur fitur 6: author dengan bingkai ==== dan 1 ketua + 4 anggota
+    const char *barisInfo[] = { // Array pointer string memakai bingkai ==== untuk About Us / Author
+        "=========================================",
+        "                AUTHOR                   ",
+        "=========================================",
+        "Ketua     : Amsal",
+        "Anggota 1 : Rajezka",
+        "Anggota 2 : Ruben",
+        "Anggota 3 : Rehan",
+        "Anggota 4 : Moses",
+        "========================================="
+    }; // Menutup inisialisasi array barisInfo
+    int totalBaris = (int)(sizeof(barisInfo) / sizeof(barisInfo[0])); // Menghitung jumlah baris pada array barisInfo
+
+    system("cls"); // Membersihkan layar konsol sebelum menampilkan daftar author
+    system("color 6F"); // Mengatur latar belakang warna 6 dan teks putih terang (F)
+    printf("\n\n"); // Memberi jarak vertikal dari bagian atas layar
+
+    for (int b = 0; b < totalBaris; b++) { // Perulangan for menelusuri tiap baris informasi author
+        printf("\t\t"); // Memberi indentasi tab agar tampilan tergeser ke tengah
+        if (b == 1) { // Percabangan if untuk mewarnai baris judul ABOUT US / AUTHOR
+            setWarnaTeks(0x6E); // Mengatur warna kuning terang pada judul
+        } else if (b == 3) { // Jalur else if untuk menyorot baris Ketua kelompok
+            setWarnaTeks(0x6A); // Mengatur warna hijau terang pada baris Ketua
+        } else { // Jalur else untuk baris bingkai ==== dan anggota
+            setWarnaTeks(0x6F); // Mengatur warna putih terang pada baris lainnya
+        } // Menutup percabangan pewarnaan baris author
+        for (int k = 0; barisInfo[b][k] != '\0'; k++) { // Perulangan for menelusuri tiap karakter string sampai '\0'
+            printf("%c", barisInfo[b][k]); // Mencetak satu karakter ke konsol
+            fflush(stdout); // Memaksa karakter tampil langsung sebelum jeda Sleep
+            Sleep(10); // Menjeda 10 ms per karakter untuk efek animasi muncul bertahap
+        } // Menutup loop pencetakan karakter per baris
+        printf("\n"); // Pindah baris setelah satu baris informasi selesai dicetak
+    } // Menutup loop seluruh baris author
+
+    setWarnaTeks(0x6F); // Mengembalikan atribut warna ke standar fitur
+    printf("\n"); // Memberi baris kosong pemisah
+    jedaEnter("\t\tTekan ENTER untuk kembali ke list menu..."); // Menahan layar hingga pengguna menekan Enter
+} // Menutup prosedur fiturAuthor
+
+void fiturKeluar() { // Definisi prosedur fitur 7: exit dengan animasi hitung mundur
+    system("cls"); // Membersihkan layar konsol
+    system("color 0A"); // Mengatur latar hitam (0) dan teks hijau terang (A)
+    pindahKursor(24, 9); // Memindahkan kursor ke posisi tengah
+    printf("Terima kasih telah menggunakan program!"); // Mencetak pesan penutup
+    pindahKursor(24, 10); // Memindahkan kursor ke baris berikutnya
+    printf("Program Tugas Akhir Bahasa C - Selesai."); // Mencetak keterangan penutup
+
+    for (int detik = 3; detik >= 1; detik--) { // Perulangan for hitung mundur dari 3 ke 1
+        pindahKursor(24, 12); // Memposisikan kursor pada baris hitung mundur
+        printf("Menutup program dalam %d detik...", detik); // Menampilkan sisa detik sebelum keluar
+        fflush(stdout); // Memaksa teks tampil langsung di konsol
+        Sleep(1000); // Menjeda 1000 ms (1 detik) tiap hitungan mundur
+    } // Menutup loop hitung mundur
+
+    pindahKursor(0, 14); // Memindahkan kursor ke baris bawah sebelum keluar
+    exit(0); // Menghentikan eksekusi program dan mengembalikan kode keluar 0
+} // Menutup prosedur fiturKeluar
