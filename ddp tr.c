@@ -8,55 +8,110 @@
 #define MAX 100
 #define NL 50
 
-/* ---------- helper ---------- */
+/* ---------- Struct Data ---------- */
+struct Mhs  { char nama[NL]; float nilai; char wkt[30]; };
+struct Buku { char judul[NL], penulis[NL]; };
+struct Nsb  { char nama[NL], pin[20], buat[30], upd[30]; int saldo; };
+struct Tkt  { char nama[NL], tujuan[NL], pesan[30], upd[30]; int jml; };
+struct Tamu { char nama[NL], pesan[30], upd[30]; int kamar, lama; };
+struct Hwn  { char nama[NL], jenis[NL], titip[30], upd[30]; int lama; };
+
+/* ---------- Prototipe Fungsi ---------- */
+void go(int x, int y);
+void warna(int a);
+void tunggu(void);
+void bacaStr(const char *p, char *s, int n);
+long bacaInt(const char *p, const char *err, long min);
+float bacaFloat(const char *p, const char *err, float min, float max);
+void waktu(char *s);
+int login(void);
+void loading(void);
+
+/* Fungsi Pendukung (Pointer, Array, & File Handling) */
+void hitungTransaksi(const int hg[], const int jml[], int n, long *total);
+void simpanStrukFile(const char *nm[], const int hg[], const int jml[], int n, long total, long bayar, const char *wkt);
+void urutkanMahasiswa(struct Mhs arr[], int n);
+void simpanMahasiswaFile(const struct Mhs arr[], int n);
+int muatMahasiswaFile(struct Mhs arr[]);
+void simpanBukuFile(const struct Buku arr[], int n);
+int muatBukuFile(struct Buku arr[]);
+void simpanNasabahFile(const struct Nsb arr[], int n);
+int muatNasabahFile(struct Nsb arr[]);
+void simpanTiketFile(const struct Tkt arr[], int n);
+int muatTiketFile(struct Tkt arr[]);
+void simpanHotelFile(const struct Tamu arr[], int n);
+int muatHotelFile(struct Tamu arr[]);
+void simpanHewanFile(const struct Hwn arr[], int n);
+int muatHewanFile(struct Hwn arr[]);
+
+/* Modul Menu */
+void rumahPola(void);
+void restaurant(void);
+void bgk(void);
+void bendera(void);
+void dataMahasiswa(void);
+void perpustakaan(void);
+void atm(void);
+void menuNasabah(struct Nsb *nsb);
+void tiketBus(void);
+void hotel(void);
+void penitipanHewan(void);
+void author(void);
+void keluar(void);
+
+/* ---------- Helper Functions ---------- */
 void go(int x, int y) {
-    COORD c = {x, y};
+    COORD c = {(SHORT)x, (SHORT)y};
     SetConsoleCursorPosition(GetStdHandle(STD_OUTPUT_HANDLE), c);
 }
-void warna(int a) { SetConsoleTextAttribute(GetStdHandle(STD_OUTPUT_HANDLE), a); }
 
-void tunggu() { printf("\nTekan ENTER untuk kembali..."); getchar(); }
+void warna(int a) {
+    SetConsoleTextAttribute(GetStdHandle(STD_OUTPUT_HANDLE), (WORD)a);
+}
+
+void tunggu(void) {
+    printf("\nTekan ENTER untuk kembali...");
+    getchar();
+}
 
 void bacaStr(const char *p, char *s, int n) {
     printf("%s", p);
-    fgets(s, n, stdin);
-    s[strcspn(s, "\n")] = 0;
+    if (fgets(s, n, stdin)) {
+        s[strcspn(s, "\r\n")] = '\0';
+    }
 }
-/* baca angka bulat; ulang sampai >= min */
+
 long bacaInt(const char *p, const char *err, long min) {
     char b[50], *e;
     long v;
     while (1) {
         printf("%s", p);
-        fgets(b, sizeof b, stdin);
+        if (!fgets(b, sizeof b, stdin)) return min;
         v = strtol(b, &e, 10);
-        if (e != b && (*e == '\n' || *e == 0) && v >= min) return v;
+        if (e != b && (*e == '\n' || *e == '\r' || *e == '\0') && v >= min) return v;
         printf("%s\n", err);
     }
 }
-void waktu(char *s) {            /* waktu sekarang tanpa newline */
+
+float bacaFloat(const char *p, const char *err, float min, float max) {
+    char b[50], *e;
+    float v;
+    while (1) {
+        printf("%s", p);
+        if (!fgets(b, sizeof b, stdin)) return min;
+        v = strtof(b, &e);
+        if (e != b && (*e == '\n' || *e == '\r' || *e == '\0') && v >= min && v <= max) return v;
+        printf("%s\n", err);
+    }
+}
+
+void waktu(char *s) {
     time_t t = time(NULL);
     strftime(s, 30, "%d-%m-%Y %H:%M:%S", localtime(&t));
 }
 
-/* ---------- login & loading ---------- */
-int lebarKonsol(void) {
-    CONSOLE_SCREEN_BUFFER_INFO info;
-    HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
-    if (!GetConsoleScreenBufferInfo(h, &info)) return 80;
-    return info.srWindow.Right - info.srWindow.Left + 1;
-}
-
-int kiriTengah(int panjang) {
-    CONSOLE_SCREEN_BUFFER_INFO info;
-    HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
-    if (!GetConsoleScreenBufferInfo(h, &info)) return 0;
-    int lebar = info.srWindow.Right - info.srWindow.Left + 1;
-    int x = info.srWindow.Left + (lebar - panjang) / 2;
-    return x < info.srWindow.Left ? info.srWindow.Left : x;
-}
-
-void loading() {
+/* ---------- Login & Loading ---------- */
+void loading(void) {
     int i;
     char sp[] = "|/-\\";
     CONSOLE_SCREEN_BUFFER_INFO info;
@@ -74,20 +129,16 @@ void loading() {
         go(x, y);
         printf("Loading : %3d %c", i, sp[(i / 5) % 4]);
         fflush(stdout);
-        Sleep(80);
+        Sleep(50);
     }
-    Sleep(250);
-    go(info.srWindow.Left, y + 1);
-    printf("\n");
+    Sleep(200);
 }
 
-int login() {
+int login(void) {
     char u[30], p[30];
     CONSOLE_SCREEN_BUFFER_INFO info;
     HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
     const char *judul = "SELAMAT DATANG DI TUGAS RANCANG KELOMPOK";
-    const char *labelUser = "USERNAME : ";
-    const char *labelPass = "PASSWORD : ";
 
     system("color 8f");
     system("cls");
@@ -95,8 +146,7 @@ int login() {
 
     int lebar = info.srWindow.Right - info.srWindow.Left + 1;
     int tinggi = info.srWindow.Bottom - info.srWindow.Top + 1;
-    int panjangBaris = 30; /* label + ruang input */
-    int xBaris = info.srWindow.Left + (lebar - panjangBaris) / 2;
+    int xBaris = info.srWindow.Left + (lebar - 30) / 2;
     int xJudul = info.srWindow.Left + (lebar - (int)strlen(judul)) / 2;
     int y = info.srWindow.Top + (tinggi - 6) / 2;
     if (xBaris < info.srWindow.Left) xBaris = info.srWindow.Left;
@@ -107,658 +157,682 @@ int login() {
 
     while (1) {
         go(xBaris, y + 2);
-        printf("%-11s", labelUser);
-        fflush(stdout);
-        if (!fgets(u, sizeof u, stdin)) return 0;
-        u[strcspn(u, "\r\n")] = 0;
+        printf("USERNAME :                    ");
+        go(xBaris + 11, y + 2);
+        bacaStr("", u, sizeof u);
 
         go(xBaris, y + 3);
-        printf("%-11s", labelPass);
-        fflush(stdout);
-        if (!fgets(p, sizeof p, stdin)) return 0;
-        p[strcspn(p, "\r\n")] = 0;
+        printf("PASSWORD :                    ");
+        go(xBaris + 11, y + 3);
+        bacaStr("", p, sizeof p);
 
         if (strcmp(u, "admin") == 0 && strcmp(p, "123") == 0) {
-            const char *berhasil = "Login Berhasil";
-            int x = info.srWindow.Left + (lebar - (int)strlen(berhasil)) / 2;
-            go(x, y + 5);
-            printf("%s", berhasil);
-            Sleep(800);
+            go(xBaris, y + 5);
+            printf("Login Berhasil!               ");
+            Sleep(700);
             return 1;
         }
-
-        {
-            const char *salah = "Username/Password Salah. Coba lagi.";
-            int x = info.srWindow.Left + (lebar - (int)strlen(salah)) / 2;
-            go(x, y + 5);
-            printf("%s", salah);
-            Sleep(1000);
-            go(info.srWindow.Left, y + 5);
-            for (int k = 0; k < lebar; k++) putchar(' ');
-        }
+        go(xBaris, y + 5);
+        printf("Username/Password Salah!      ");
+        Sleep(900);
     }
 }
 
 /* ---------- 1. Rumah Pola ---------- */
-void rumahPola() {
+void rumahPola(void) {
     char pil[10], bahan[5];
     do {
         system("cls");
         system("color 2f");
         printf("||                 RUMAH POLA                 ||\n\n");
-        int t = (int)bacaInt("\tTentukan Tinggi     : ", "\tInput tidak valid!", 3);
-        bacaStr("\tMasukan Bahan Rumah : ", bahan, 5);
+        int t = (int)bacaInt("\tTentukan Tinggi (min 3) : ", "\tInput tidak valid!", 3);
+        bacaStr("\tMasukan Bahan Rumah     : ", bahan, sizeof bahan);
         char b = bahan[0] ? bahan[0] : '*';
-        int i, j;
+
         printf("\n");
-        for (i = 1; i <= t; i++) {                       /* atap */
+        for (int i = 1; i <= t; i++) {
             printf("\t");
-            for (j = 0; j < t - i; j++) printf(" ");
-            for (j = 0; j < 2 * i - 1; j++) printf("%c", b);
+            for (int j = 0; j < t - i; j++) printf(" ");
+            for (int j = 0; j < 2 * i - 1; j++) printf("%c", b);
             printf("\n");
         }
-        for (i = 0; i < t / 2 + 1; i++) {                /* badan + pintu */
+        for (int i = 0; i < t / 2 + 1; i++) {
             printf("\t ");
-            for (j = 0; j < 2 * t - 3; j++) {
+            for (int j = 0; j < 2 * t - 3; j++) {
                 int pintu = (j >= t - 2 && j <= t - 1 && i >= t / 2 - 1);
                 printf("%c", pintu ? ' ' : b);
             }
             printf("\n");
         }
-        while (1) {
-            printf("\nU: Ulang \nX: Exit \nPilihan: ");
-            fgets(pil, sizeof pil, stdin);
-            char c = toupper(pil[0]);
-            if (c == 'U' || c == 'X') { pil[0] = c; break; }
-            printf("Pilihan tidak valid. Tekan U untuk mengulang atau X untuk kembali ke menu.\n");
-        }
+        do {
+            bacaStr("\nU: Ulang | X: Kembali ke Menu -> Pilihan: ", pil, sizeof pil);
+            pil[0] = (char)toupper((unsigned char)pil[0]);
+        } while (pil[0] != 'U' && pil[0] != 'X');
     } while (pil[0] == 'U');
 }
 
 /* ---------- 2. Restaurant ---------- */
-void restaurant() {
+void hitungTransaksi(const int hg[], const int jml[], int n, long *total) {
+    *total = 0;
+    for (int i = 1; i <= n; i++) {
+        if (jml[i] > 0) {
+            *total += (long)hg[i] * jml[i];
+        }
+    }
+}
+
+void simpanStrukFile(const char *nm[], const int hg[], const int jml[], int n, long total, long bayar, const char *wkt) {
+    FILE *fp = fopen("riwayat_restaurant.txt", "a");
+    if (fp == NULL) {
+        printf("Gagal membuka file riwayat_restaurant.txt!\n");
+        return;
+    }
+    fprintf(fp, "=== STRUK PEMBAYARAN (%s) ===\n", wkt);
+    for (int i = 1; i <= n; i++) {
+        if (jml[i] > 0) {
+            fprintf(fp, "- %-14s x%d = Rp.%ld\n", nm[i], jml[i], (long)hg[i] * jml[i]);
+        }
+    }
+    fprintf(fp, "Total: Rp.%ld | Bayar: Rp.%ld | Kembali: Rp.%ld\n\n", total, bayar, bayar - total);
+    fclose(fp);
+}
+
+void restaurant(void) {
     const char *nm[11] = {"", "Nasi Goreng", "Mie Goreng", "Cap Cay", "Ayam Bakar", "Ikan Bakar",
                           "Air Mineral", "Es Teh", "Es Jeruk", "Soda Gembira", "Es Kelapa"};
-    int hg[11] = {0, 15000, 10000, 12000, 20000, 25000, 5000, 4000, 6000, 15000, 10000};
-    int jml[11] = {0}, i, no;
+    const int hg[11] = {0, 15000, 10000, 12000, 20000, 25000, 5000, 4000, 6000, 15000, 10000};
+    int jml[11] = {0};
     char buf[30];
-    long total, bayar;
+    long total = 0, bayar = 0;
+
     while (1) {
         system("cls");
         system("color 4f");
-        printf("\t\t Selamat datang di Restaurant kami \n\t\tSilahkan pilih menu yang anda inginkan:\n\n");
-        printf("MENU MAKANAN     :     MENU MINUMAN\n");
-        printf("|NO.|  MAKANAN      |    HARGA    | |NO.|  MINUMAN      |   HARGA     | \n");
-        for (i = 1; i <= 5; i++)
+        printf("\t\t Selamat datang di Restaurant kami\n\n");
+        printf("|NO.|  MAKANAN      |    HARGA    | |NO.|  MINUMAN      |   HARGA     |\n");
+        for (int i = 1; i <= 5; i++) {
             printf("|%-3d|  %-12s |  Rp %-7d | |%-3d|  %-12s |  Rp %-7d |\n",
                    i, nm[i], hg[i], i + 5, nm[i + 5], hg[i + 5]);
-        printf("\n55. Struck Pembayaran\n44. Reset Pilihan\n99.Keluar\n");
-        no = (int)bacaInt("Masukkan No Menu Yang Diinginkan   : ", "Input tidak valid!", 0);
+        }
+        printf("\n55. Struk Pembayaran\n44. Reset Pilihan\n99. Keluar\n");
+        int no = (int)bacaInt("Masukkan No Menu: ", "Input tidak valid!", 0);
 
         if (no >= 1 && no <= 10) {
             printf("%d. %s\n", no, nm[no]);
-            jml[no] += (int)bacaInt("Jumlah Pesanan  : ", "Input jumlah pesanan tidak valid!", 1);
+            jml[no] += (int)bacaInt("Jumlah Pesanan: ", "Input tidak valid!", 1);
         } else if (no == 44) {
-            for (i = 0; i < 11; i++) jml[i] = 0;
+            for (int i = 0; i < 11; i++) jml[i] = 0;
         } else if (no == 55) {
-            total = 0;
-            printf("\nPESANAN  MAKANAN & MINUMAN\nNama pesanan   | Harga | Jumlah  | Total\n");
-            for (i = 1; i <= 10; i++)
-                if (jml[i]) {
-                    printf("%-13s | Rp. %-6d | %-5d | Rp.%d\n", nm[i], hg[i], jml[i], hg[i] * jml[i]);
-                    total += hg[i] * jml[i];
-                }
-            printf("Total harga Adalah = Rp%ld,-\n", total);
+            hitungTransaksi(hg, jml, 10, &total);
+            if (total == 0) {
+                printf("Belum ada pesanan!\n");
+                Sleep(900);
+                continue;
+            }
+            printf("\nTotal harga = Rp%ld,-\n", total);
             while (1) {
-                bayar = bacaInt("Masukkan Uang bayar= ", "Input tidak valid!", 0);
+                bayar = bacaInt("Masukkan Uang bayar = ", "Input tidak valid!", 0);
                 if (bayar >= total) break;
-                printf("Uang Anda Tidak Cukup! Silahkan input uang ulang\n");
+                printf("Uang Anda Tidak Cukup!\n");
             }
-            printf("Kembalian = Rp.%ld\n", bayar - total);
-            printf("Tekan Apa Saja Untuk Melihat Struck Pembayaran\n");
-            system("pause");
-            system("cls");
             waktu(buf);
+            simpanStrukFile(nm, hg, jml, 10, total, bayar, buf);
+
+            system("cls");
             printf("|                     Restaurant Kami                       |\n");
-            printf("|                        TR ASDOS H                         |\n");
-            printf("|Nama Pesanan   | Harga Satuan| Jumlah  |    Total      |\n");
-            for (i = 1; i <= 10; i++)
-                if (jml[i])
-                    printf("|%-14s | Rp. %-8d | %-7d | Rp.%-9d |\n", nm[i], hg[i], jml[i], hg[i] * jml[i]);
-            printf("| Total Keseluruhan = Rp.%ld\n| Bayar             = Rp.%ld\n| Kembalian         = Rp.%ld\n",
-                   total, bayar, bayar - total);
-            printf("|                         Thank You                         |\n");
-            printf("| Waktu/Hari : %s\n", buf);
-            printf(" perhatian : Barang Yang dibeli tidak bisa dikembalikan\n");
-            printf("Tekan Enter untuk kembali ke menu utama...");
-            getchar();
-            return;
-        } else if (no == 99) {
-            printf("Apakah anda yakin ingin keluar ??\n Tekan y untuk Ya. Tekan apa saja untuk tidak : ");
-            fgets(buf, sizeof buf, stdin);
-            if (tolower(buf[0]) == 'y') {
-                printf("Terima kasih atas kunjungan anda\nTekan enter untuk keluar");
-                getchar();
-                return;
+            printf("|Nama Pesanan   | Harga Satuan| Jumlah  |    Total          |\n");
+            for (int i = 1; i <= 10; i++) {
+                if (jml[i] > 0)
+                    printf("|%-14s | Rp. %-8d | %-7d | Rp.%-13ld |\n", nm[i], hg[i], jml[i], (long)hg[i] * jml[i]);
             }
-        } else printf("Pilihan menu tidak tersedia!\n"), Sleep(800);
-    }
+            printf("| Total: Rp.%ld | Bayar: Rp.%ld | Kembalian: Rp.%ld\n", total, bayar, bayar - total);
+            printf("| Waktu: %s (Tersimpan ke riwayat_restaurant.txt)\n", buf);
+tunggu();
+return;
+} else if (no == 99) {
+bacaStr("Yakin ingin keluar? (y/t): ", buf, sizeof buf);
+if (tolower((unsigned char)buf[0]) == 'y') return;
+} else {
+printf("Pilihan tidak tersedia!\n");
+Sleep(800);
 }
-
+}
+}
 /* ---------- 3. Batu Gunting Kertas ---------- */
-void bgk() {
-    char in[10], lagi[10];
-    srand((unsigned)time(NULL));
-    while (1) {
-        system("cls");
-        system("color 3f");
-        printf("=== BATU GUNTING KERTAS ===\n1 untuk Batu\n2 untuk Kertas\n3 untuk Gunting\n9 untuk keluar\n");
-        printf("Kamu mau pake apa? : ");
-        fgets(in, sizeof in, stdin);
-        int p = atoi(in);
-        if (p == 9) { printf("Terima Kasih Telah Bermain :D\n"); Sleep(1000); return; }
-        if (p < 1 || p > 3) { printf("Pilihan tidak valid!\n"); Sleep(800); continue; }
-        int k = rand() % 3 + 1;
-        const char *nk[] = {"", "Batu", "Kertas", "Gunting"};
-        printf("Komputer: %s!\n", nk[k]);
-        if (p == k) printf("Yahh... Seri nih...\n");
-        else if ((p == 1 && k == 3) || (p == 2 && k == 1) || (p == 3 && k == 2)) printf("Anda Menang...\n");
-        else printf("Anda kalah...\n");
-        while (1) {
-            printf("Mau main lagi? (y/t): ");
-            fgets(lagi, sizeof lagi, stdin);
-            char c = tolower(lagi[0]);
-            if (c == 'y') break;
-            if (c == 't') return;
-            printf("Pilihan tidak valid!\n");
-        }
-    }
+void bgk(void) {
+char lagi[10];
+srand((unsigned)time(NULL));
+while (1) {
+system("cls");
+system("color 3f");
+printf("=== BATU GUNTING KERTAS ===\n1. Batu\n2. Kertas\n3. Gunting\n9. Keluar\n");
+int p = (int)bacaInt("Pilihan kamu: ", "Input harus angka!", 1);
+if (p == 9) return;
+if (p < 1 || p > 3) { printf("Pilihan 1-3 atau 9!\n"); Sleep(800); continue; }
+int k = rand() % 3 + 1;
+const char *nk[4] = {"", "Batu", "Kertas", "Gunting"};
+printf("Komputer memilih: %s!\n", nk[k]);
+if (p == k) printf("Seri!\n");
+else if ((p == 1 && k == 3) || (p == 2 && k == 1) || (p == 3 && k == 2)) printf("Anda Menang!\n");
+else printf("Anda Kalah!\n");
+bacaStr("Main lagi? (y/t): ", lagi, sizeof lagi);
+if (tolower((unsigned char)lagi[0]) != 'y') return;
 }
-
+}
 /* ---------- 4. Bendera ---------- */
-void bendera() {
-    system("cls");
-    printf("=           Bendera            =\n\n");
-    int t = (int)bacaInt("Masukkan tinggi bendera: ",
-                         "Input tidak valid. Masukkan angka positif untuk tinggi bendera.", 1);
-    int i, j, lebar = t * 3;
-    for (i = 0; i < t * 2; i++) {
-        printf("\t");
-        if (i < t) { warna(0xCF); for (j = 0; j < lebar; j++) printf(" "); }   /* merah */
-        else       { warna(0xFF); for (j = 0; j < lebar; j++) printf(" "); }   /* putih */
-        warna(0x07);
-        printf("\n");
-    }
-    warna(0x07);
-    tunggu();
+void bendera(void) {
+system("cls");
+printf("=== BENDERA MERAH PUTIH ===\n\n");
+int t = (int)bacaInt("Masukkan tinggi bendera: ", "Input harus angka >= 1!", 1);
+int lebar = t * 3;
+for (int i = 0; i < t * 2; i++) {
+printf("\t");
+warna(i < t ? 0xCF : 0xFF);
+for (int j = 0; j < lebar; j++) printf(" ");
+warna(0x07);
+printf("\n");
 }
-
+tunggu();
+}
 /* ---------- 5. Data Mahasiswa ---------- */
-struct Mhs { char nama[50]; float nilai; char wkt[30]; } mhs[MAX];
+struct Mhs mhs[MAX];
 int nMhs = 0;
-
-void dataMahasiswa() {
-    char nama[50];
-    int i, j, pil, n;
-    while (1) {
-        system("cls");
-        system("color 5f");
-        printf("\t\t\t=== MENU DATA NILAI MAHASISWA ===\n\t\t\t1. Tambah Data\n\t\t\t2. Lihat Data\n");
-        printf("\t\t\t3. Update Nilai\n\t\t\t4. Hapus Data\n\t\t\t5. Keluar\n");
-        pil = (int)bacaInt("\t\t\tPilih menu: ", "\t\t\tPilihan tidak valid!", 0);
-        system("cls");
-        if (pil == 1) {
-            printf("\t\t\t=== TAMBAH DATA NILAI MAHASISWA ===\n");
-            if (nMhs >= MAX) { printf("\t\t\tKapasitas penuh!\n\t\t\tTekan ENTER untuk kembali ke menu..."); getchar(); continue; }
-            n = (int)bacaInt("\t\t\tMasukkan jumlah mahasiswa yang ingin ditambah: ",
-                             "\t\t\tInput tidak valid! Masukkan angka positif.", 1);
-            for (i = 0; i < n && nMhs < MAX; i++) {
-                printf("\t\t\tMasukkan nama mahasiswa ke-%d: ", nMhs + 1);
-                bacaStr("", mhs[nMhs].nama, 50);
-                while (1) {
-                    char b[30];
-                    printf("\t\t\tMasukkan nilai mahasiswa: ");
-                    fgets(b, sizeof b, stdin);
-                    float v = atof(b);
-                    if (isdigit(b[0]) && v >= 0 && v <= 100) { mhs[nMhs].nilai = v; break; }
-                    printf("\t\t\tInput nilai tidak valid! Masukkan angka 0 - 100.\n");
-                }
-                waktu(mhs[nMhs].wkt);
-                nMhs++;
-            }
-            printf("\t\t\tData berhasil ditambahkan!\n");
-            Sleep(1000);
-        } else if (pil == 2) {
-            printf("\t\t\t=== DAFTAR NILAI MAHASISWA ===\n");
-            if (!nMhs) printf("\t\t\tBelum ada data!\n");
-            else {
-                printf("\t\t\t| No | Nama Mahasiswa      |  Nilai   |   Waktu Update            |\n");
-                for (i = 0; i < nMhs; i++)
-                    printf("\t\t\t| %-2d | %-19s | %-8.2f | %-25s |\n", i + 1, mhs[i].nama, mhs[i].nilai, mhs[i].wkt);
-            }
-            printf("\t\t\tTekan ENTER untuk kembali ke menu...");
-            getchar();
-        } else if (pil == 3) {
-            printf("\t\t\t=== UPDATE NILAI MAHASISWA ===\n");
-            bacaStr("\t\t\tMasukkan nama mahasiswa yang ingin diupdate: ", nama, 50);
-            for (i = 0; i < nMhs && strcmp(mhs[i].nama, nama); i++);
-            if (i == nMhs) printf("\t\t\tMahasiswa '%s' tidak ditemukan.\n", nama);
-            else {
-                printf("\t\t\tData ditemukan! Nilai lama: %.2f\n", mhs[i].nilai);
-                printf("\t\t\tMasukkan nilai baru: ");
-                char b[30]; fgets(b, sizeof b, stdin);
-                mhs[i].nilai = atof(b);
-                waktu(mhs[i].wkt);
-                printf("\t\t\tNilai berhasil diupdate!\n");
-            }
-            Sleep(1200);
-        } else if (pil == 4) {
-            printf("\t\t\t=== HAPUS DATA MAHASISWA ===\n");
-            bacaStr("\t\t\tMasukkan nama mahasiswa yang ingin dihapus: ", nama, 50);
-            for (i = 0; i < nMhs && strcmp(mhs[i].nama, nama); i++);
-            if (i == nMhs) printf("\t\t\tMahasiswa '%s' tidak ditemukan.\n", nama);
-            else {
-                for (j = i; j < nMhs - 1; j++) mhs[j] = mhs[j + 1];
-                nMhs--;
-                printf("\t\t\tData mahasiswa '%s' berhasil dihapus!\n", nama);
-            }
-            Sleep(1200);
-        } else if (pil == 5) {
-            printf("\t\t\tTerima kasih telah menggunakan program!\n"); Sleep(1000); return;
-        } else { printf("\t\t\tPilihan tidak valid!\n"); Sleep(800); }
-    }
+void urutkanMahasiswa(struct Mhs arr[], int n) {
+for (int i = 0; i < n - 1; i++) {
+for (int j = 0; j < n - 1 - i; j++) {
+if (arr[j].nilai < arr[j + 1].nilai) {
+struct Mhs temp = arr[j];
+arr[j] = arr[j + 1];
+arr[j + 1] = temp;
 }
-
-/* ---------- 6. Author ---------- */
-void author() {
-    system("cls");
-    printf("\t\t\t\t================= THE AUTHOR ===================  \n");
-    printf("\t\t\t\tNAMA \t: Pria Solo \n\t\t\t\tNIM \t: 672024001\n");
-    printf("\t\t\t\tNAMA \t: Presiden Gemoy \n\t\t\t\tNIM \t: 672025001\n");
-    printf("\t\t\t\tNAMA \t: Fufufufafa \n\t\t\t\tNIM \t: 672026001\n");
-    printf("\t\t\t\tNAMA \t: Bukamn Buzzer \n\t\t\t\tNIM \t: 672027001\n");
-    printf("\t\t\t\tNAMA \t: loh ternyta ada dua \n\t\t\t\tNIM \t: 672027002\n");
-    printf("\t\t\t\t================= THE AUTHOR ===================\n");
-    printf("Press Enter to Continue. . .");
-    getchar();
 }
-
-/* ---------- 7. Exit ---------- */
-void keluar() {
-    int i;
-    system("cls");
-    printf("\n\n\t\t\t\tTERIMA KASIH KAKAK\n\t\t\t\t#FTI UKSW 2024\n\n");
-    for (i = 5; i >= 1; i--) { printf("\rClosing in %d seconds", i); Sleep(1000); }
-    exit(0);
 }
-
-/* ---------- 8. Perpustakaan ---------- */
-struct Buku { char judul[50], penulis[50]; } bk[MAX];
+}
+void simpanMahasiswaFile(const struct Mhs arr[], int n) {
+FILE *fp = fopen("data_mahasiswa.txt", "w");
+if (fp == NULL) return;
+for (int i = 0; i < n; i++) {
+fprintf(fp, "%s|%.2f|%s\n", arr[i].nama, arr[i].nilai, arr[i].wkt);
+}
+fclose(fp);
+}
+int muatMahasiswaFile(struct Mhs arr[]) {
+FILE *fp = fopen("data_mahasiswa.txt", "r");
+if (fp == NULL) return 0;
+int count = 0;
+while (count < MAX && fscanf(fp, " %49[^|]|%f|%29[^\n]", arr[count].nama, &arr[count].nilai, arr[count].wkt) == 3) {
+count++;
+}
+fclose(fp);
+return count;
+}
+void dataMahasiswa(void) {
+char nama[NL];
+nMhs = muatMahasiswaFile(mhs);
+while (1) {
+system("cls");
+system("color 5f");
+printf("\t=== MENU DATA NILAI MAHASISWA ===\n");
+printf("\t1. Tambah Data\n\t2. Lihat Data\n\t3. Update Nilai\n\t4. Hapus Data\n\t5. Urutkan Nilai (Tertinggi)\n\t6. Keluar\n");
+int pil = (int)bacaInt("\tPilih menu: ", "\tPilihan tidak valid!", 1);
+system("cls");
+if (pil == 1) {
+if (nMhs >= MAX) { printf("Kapasitas penuh!\n"); tunggu(); continue; }
+int n = (int)bacaInt("Jumlah mahasiswa yang ditambah: ", "Input tidak valid!", 1);
+for (int i = 0; i < n && nMhs < MAX; i++) {
+printf("Nama mahasiswa ke-%d: ", nMhs + 1);
+bacaStr("", mhs[nMhs].nama, NL);
+mhs[nMhs].nilai = bacaFloat("Nilai (0-100): ", "Nilai harus 0 - 100!", 0.0f, 100.0f);
+waktu(mhs[nMhs].wkt);
+nMhs++;
+}
+simpanMahasiswaFile(mhs, nMhs);
+printf("Data tersimpan ke file!\n");
+Sleep(900);
+} else if (pil == 2) {
+if (!nMhs) printf("Belum ada data!\n");
+else {
+printf("| No | Nama Mahasiswa      |  Nilai   | Waktu Update        |\n");
+for (int i = 0; i < nMhs; i++)
+printf("| %-2d | %-19s | %-8.2f | %-19s |\n", i + 1, mhs[i].nama, mhs[i].nilai, mhs[i].wkt);
+}
+tunggu();
+} else if (pil == 3) {
+bacaStr("Nama mahasiswa yang diupdate: ", nama, NL);
+int idx = -1;
+for (int i = 0; i < nMhs; i++) if (strcmp(mhs[i].nama, nama) == 0) { idx = i; break; }
+if (idx == -1) printf("Mahasiswa tidak ditemukan.\n");
+else {
+mhs[idx].nilai = bacaFloat("Nilai baru (0-100): ", "Nilai harus 0 - 100!", 0.0f, 100.0f);
+waktu(mhs[idx].wkt);
+simpanMahasiswaFile(mhs, nMhs);
+printf("Nilai berhasil diupdate!\n");
+}
+Sleep(1000);
+} else if (pil == 4) {
+bacaStr("Nama mahasiswa yang dihapus: ", nama, NL);
+int idx = -1;
+for (int i = 0; i < nMhs; i++) if (strcmp(mhs[i].nama, nama) == 0) { idx = i; break; }
+if (idx == -1) printf("Mahasiswa tidak ditemukan.\n");
+else {
+for (int j = idx; j < nMhs - 1; j++) mhs[j] = mhs[j + 1];
+nMhs--;
+simpanMahasiswaFile(mhs, nMhs);
+printf("Data berhasil dihapus!\n");
+}
+Sleep(1000);
+} else if (pil == 5) {
+urutkanMahasiswa(mhs, nMhs);
+simpanMahasiswaFile(mhs, nMhs);
+printf("Data berhasil diurutkan dari nilai tertinggi!\n");
+Sleep(1000);
+} else if (pil == 6) return;
+}
+}
+/* ---------- 6. Perpustakaan ---------- */
+struct Buku bk[MAX];
 int nBk = 0;
-
-void perpustakaan() {
-    char j[50];
-    int i, k, pil, n;
-    while (1) {
-        system("cls");
-        printf("\t\t\t\t\t=== PERPUSTAKAAN MINI ===\n\t\t\t\t\t1. Tambah Buku\n\t\t\t\t\t2. Cari Buku\n");
-        printf("\t\t\t\t\t3. Ubah Penulis\n\t\t\t\t\t4. Hapus Buku\n\t\t\t\t\t5. Keluar\n");
-        pil = (int)bacaInt("\t\t\t\t\tPilih menu: ", "\t\t\t\t\tPilihan tidak valid!", 0);
-        system("cls");
-        if (pil == 1) {
-            printf("\t\t\t\t\tTambah Buku Baru\n");
-            n = (int)bacaInt("\t\t\t\t\tMasukkan jumlah buku: ", "\t\t\t\t\tInput tidak valid! Masukkan angka positif.", 1);
-            if (nBk + n > MAX) { printf("\t\t\t\t\tJumlah buku melebihi batas!\n\t\t\t\t\tTekan ENTER untuk kembali..."); getchar(); continue; }
-            for (i = 0; i < n; i++) {
-                printf("\t\t\t\t\tJudul buku ke-%d: ", nBk + 1);
-                bacaStr("", bk[nBk].judul, 50);
-                printf("\t\t\t\t\tPenulis buku '%s': ", bk[nBk].judul);
-                bacaStr("", bk[nBk].penulis, 50);
-                nBk++;
-            }
-            printf("\t\t\t\t\tBuku berhasil ditambahkan!\n"); Sleep(1000);
-        } else if (pil == 2) {
-            printf("\t\t\t\t\tCari Buku\n");
-            bacaStr("\t\t\t\t\tMasukkan judul buku: ", j, 50);
-            for (i = 0; i < nBk && strcmp(bk[i].judul, j); i++);
-            if (i < nBk) printf("\t\t\t\t\tJudul: %s\n\t\t\t\t\tPenulis: %s\n", bk[i].judul, bk[i].penulis);
-            else printf("\t\t\t\t\tBuku '%s' tidak ditemukan!\n", j);
-            tunggu();
-        } else if (pil == 3) {
-            printf("\t\t\t\t\tUbah Data Penulis\n");
-            bacaStr("\t\t\t\t\tMasukkan judul buku yang ingin diubah: ", j, 50);
-            for (i = 0; i < nBk && strcmp(bk[i].judul, j); i++);
-            if (i < nBk) {
-                printf("\t\t\t\t\tPenulis saat ini: %s\n", bk[i].penulis);
-                bacaStr("\t\t\t\t\tMasukkan penulis baru: ", bk[i].penulis, 50);
-                printf("\t\t\t\t\tPenulis berhasil diperbarui!\n");
-            } else printf("\t\t\t\t\tBuku '%s' tidak ditemukan!\n", j);
-            Sleep(1200);
-        } else if (pil == 4) {
-            printf("\t\t\t\t\tHapus Buku\n");
-            bacaStr("\t\t\t\t\tMasukkan judul buku yang ingin dihapus: ", j, 50);
-            for (i = 0; i < nBk && strcmp(bk[i].judul, j); i++);
-            if (i < nBk) {
-                for (k = i; k < nBk - 1; k++) bk[k] = bk[k + 1];
-                nBk--;
-                printf("\t\t\t\t\tBuku '%s' berhasil dihapus!\n", j);
-            } else printf("\t\t\t\t\tBuku '%s' tidak ditemukan!\n", j);
-            Sleep(1200);
-        } else if (pil == 5) { printf("\t\t\t\t\tTerima kasih telah menggunakan program!\n"); Sleep(1000); return; }
-        else { printf("\t\t\t\t\tPilihan tidak valid!\n"); Sleep(800); }
-    }
+void simpanBukuFile(const struct Buku arr[], int n) {
+FILE *fp = fopen("data_perpustakaan.txt", "w");
+if (fp == NULL) return;
+for (int i = 0; i < n; i++) fprintf(fp, "%s|%s\n", arr[i].judul, arr[i].penulis);
+fclose(fp);
 }
-
-/* ---------- 9. ATM ---------- */
-struct Nsb { char nama[50], pin[20], buat[30], upd[30]; int saldo; } ns[MAX];
+int muatBukuFile(struct Buku arr[]) {
+FILE *fp = fopen("data_perpustakaan.txt", "r");
+if (fp == NULL) return 0;
+int count = 0;
+while (count < MAX && fscanf(fp, " %49[^|]|%49[^\n]", arr[count].judul, arr[count].penulis) == 2) count++;
+fclose(fp);
+return count;
+}
+void perpustakaan(void) {
+char j[NL];
+nBk = muatBukuFile(bk);
+while (1) {
+system("cls");
+printf("=== PERPUSTAKAAN MINI ===\n1. Tambah Buku\n2. Cari Buku\n3. Ubah Penulis\n4. Hapus Buku\n5. Keluar\n");
+int pil = (int)bacaInt("Pilih menu: ", "Pilihan tidak valid!", 1);
+system("cls");
+if (pil == 1) {
+int n = (int)bacaInt("Jumlah buku: ", "Input tidak valid!", 1);
+for (int i = 0; i < n && nBk < MAX; i++) {
+printf("Judul ke-%d: ", nBk + 1); bacaStr("", bk[nBk].judul, NL);
+printf("Penulis   : "); bacaStr("", bk[nBk].penulis, NL);
+nBk++;
+}
+simpanBukuFile(bk, nBk);
+printf("Buku ditambahkan & disimpan!\n"); Sleep(900);
+} else if (pil == 2) {
+bacaStr("Judul dicari: ", j, NL);
+int ketemu = 0;
+for (int i = 0; i < nBk; i++) {
+if (strcmp(bk[i].judul, j) == 0) {
+printf("Judul: %s | Penulis: %s\n", bk[i].judul, bk[i].penulis);
+ketemu = 1;
+}
+}
+if (!ketemu) printf("Buku tidak ditemukan!\n");
+tunggu();
+} else if (pil == 3) {
+bacaStr("Judul buku diubah: ", j, NL);
+int idx = -1;
+for (int i = 0; i < nBk; i++) if (strcmp(bk[i].judul, j) == 0) { idx = i; break; }
+if (idx != -1) {
+bacaStr("Penulis baru: ", bk[idx].penulis, NL);
+simpanBukuFile(bk, nBk);
+printf("Penulis diperbarui!\n");
+} else printf("Buku tidak ditemukan!\n");
+Sleep(1000);
+} else if (pil == 4) {
+bacaStr("Judul buku dihapus: ", j, NL);
+int idx = -1;
+for (int i = 0; i < nBk; i++) if (strcmp(bk[i].judul, j) == 0) { idx = i; break; }
+if (idx != -1) {
+for (int k = idx; k < nBk - 1; k++) bk[k] = bk[k + 1];
+nBk--;
+simpanBukuFile(bk, nBk);
+printf("Buku dihapus!\n");
+} else printf("Buku tidak ditemukan!\n");
+Sleep(1000);
+} else if (pil == 5) return;
+}
+}
+/* ---------- 7. ATM ---------- */
+struct Nsb ns[MAX];
 int nNs = 0;
-
-void menuNasabah(int idx) {
-    int pil;
-    long v;
-    while (1) {
-        system("cls");
-        printf("\t\t\t\t=== MENU NASABAH ===\n\t\t\t\tNama: %s\n\t\t\t\tSaldo: Rp%d\n\t\t\t\tTerakhir update: %s\n",
-               ns[idx].nama, ns[idx].saldo, ns[idx].upd);
-        printf("\t\t\t\t1. Setor Tunai\n\t\t\t\t2. Tarik Tunai\n\t\t\t\t3. Logout\n");
-        pil = (int)bacaInt("\t\t\t\tPilih menu: ", "\t\t\t\tPilihan tidak valid!", 0);
-        if (pil == 1) {
-            v = bacaInt("\t\t\t\tMasukkan jumlah setor: ", "\t\t\t\tInput tidak valid! Masukkan jumlah setor positif.", 1);
-            ns[idx].saldo += v;
-            waktu(ns[idx].upd);
-            printf("\t\t\t\tSetor berhasil! Saldo sekarang: Rp%d\n\t\t\t\tWaktu transaksi: %s\n", ns[idx].saldo, ns[idx].upd);
-            printf("\t\t\t\tTekan ENTER untuk kembali..."); getchar();
-        } else if (pil == 2) {
-            v = bacaInt("\t\t\t\tMasukkan jumlah tarik: ", "\t\t\t\tInput tidak valid! Masukkan jumlah tarik positif.", 1);
-            if (v > ns[idx].saldo) printf("\t\t\t\tSaldo tidak cukup!\n");
-            else {
-                ns[idx].saldo -= v;
-                waktu(ns[idx].upd);
-                printf("\t\t\t\tTarik berhasil! Saldo sekarang: Rp%d\n\t\t\t\tWaktu transaksi: %s\n", ns[idx].saldo, ns[idx].upd);
-            }
-            printf("\t\t\t\tTekan ENTER untuk kembali..."); getchar();
-        } else if (pil == 3) return;
-        else { printf("\t\t\t\tPilihan tidak valid!\n"); Sleep(800); }
-    }
+void simpanNasabahFile(const struct Nsb arr[], int n) {
+FILE *fp = fopen("data_atm.txt", "w");
+if (fp == NULL) return;
+for (int i = 0; i < n; i++)
+fprintf(fp, "%s|%s|%d|%s|%s\n", arr[i].nama, arr[i].pin, arr[i].saldo, arr[i].buat, arr[i].upd);
+fclose(fp);
 }
-
-void atm() {
-    char nama[50], pin[20];
-    int i, k, pil;
-    while (1) {
-        system("cls");
-        printf("\t\t\t\t=== ATM SEDERHANA ===\n\t\t\t\t1. Buka Rekening \n\t\t\t\t2. Lihat Semua Nasabah \n");
-        printf("\t\t\t\t3. Login Nasabah \n\t\t\t\t4. Hapus Rekening \n\t\t\t\t5. Keluar\n");
-        pil = (int)bacaInt("\t\t\t\tPilih menu: ", "\t\t\t\tPilihan tidak valid!", 0);
-        system("cls");
-        if (pil == 1) {
-            printf("\t\t\t\t=== BUKA REKENING BARU ===\n");
-            if (nNs >= MAX) { printf("\t\t\t\tData nasabah penuh!\n\t\t\t\tTekan ENTER untuk kembali ke menu..."); getchar(); continue; }
-            bacaStr("\t\t\t\tMasukkan nama nasabah: ", ns[nNs].nama, 50);
-            while (1) {
-                bacaStr("\t\t\t\tMasukkan PIN (tanpa spasi): ", ns[nNs].pin, 20);
-                if (!strchr(ns[nNs].pin, ' ')) break;
-                printf("\t\t\t\tPIN tidak boleh mengandung spasi!\n");
-            }
-            ns[nNs].saldo = (int)bacaInt("\t\t\t\tMasukkan saldo awal: ", "\t\t\t\tInput saldo tidak valid! Masukkan angka >= 0.", 0);
-            waktu(ns[nNs].buat);
-            strcpy(ns[nNs].upd, ns[nNs].buat);
-            printf("\t\t\t\tRekening atas nama '%s' berhasil dibuat!\n", ns[nNs].nama);
-            nNs++;
-            Sleep(1200);
-        } else if (pil == 2) {
-            printf("\t\t\t\t=== DAFTAR NASABAH (ADMIN) ===\n");
-            if (!nNs) printf("\t\t\t\tBelum ada nasabah.\n");
-            else {
-                printf("\t\t\t| No | Nama Nasabah        |   Saldo    |   Waktu Buat      |  Terakhir Update  |\n");
-                for (i = 0; i < nNs; i++)
-                    printf("\t\t\t| %-2d | %-19s | %-10d | %-17s | %-17s |\n", i + 1, ns[i].nama, ns[i].saldo, ns[i].buat, ns[i].upd);
-            }
-            tunggu();
-        } else if (pil == 3) {
-            printf("\t\t\t\t=== LOGIN NASABAH ===\n");
-            bacaStr("\t\t\t\tMasukkan nama: ", nama, 50);
-            bacaStr("\t\t\t\tMasukkan PIN: ", pin, 20);
-            for (i = 0; i < nNs && (strcmp(ns[i].nama, nama) || strcmp(ns[i].pin, pin)); i++);
-            if (i < nNs) {
-                printf("\t\t\t\tLogin berhasil! Selamat datang, %s.\n\t\t\t\tTekan ENTER untuk lanjut...", ns[i].nama);
-                getchar();
-                menuNasabah(i);
-            } else { printf("\t\t\t\tNama atau PIN salah!\n\t\t\t\tTekan ENTER untuk kembali..."); getchar(); }
-        } else if (pil == 4) {
-            printf("\t\t\t\t=== HAPUS REKENING ===\n");
-            bacaStr("\t\t\t\tMasukkan nama: ", nama, 50);
-            bacaStr("\t\t\t\tMasukkan PIN: ", pin, 20);
-            for (i = 0; i < nNs && (strcmp(ns[i].nama, nama) || strcmp(ns[i].pin, pin)); i++);
-            if (i < nNs) {
-                for (k = i; k < nNs - 1; k++) ns[k] = ns[k + 1];
-                nNs--;
-                printf("\t\t\t\tRekening '%s' berhasil dihapus!\n", nama);
-            } else printf("\t\t\t\tNama atau PIN salah! Rekening tidak ditemukan.\n");
-            Sleep(1200);
-        } else if (pil == 5) { printf("\t\t\t\tTerima kasih telah menggunakan ATM!\n"); Sleep(1000); return; }
-        else { printf("\t\t\t\tPilihan tidak valid!\n"); Sleep(800); }
-    }
+int muatNasabahFile(struct Nsb arr[]) {
+FILE *fp = fopen("data_atm.txt", "r");
+if (fp == NULL) return 0;
+int count = 0;
+while (count < MAX && fscanf(fp, " %49[^|]|%19[^|]|%d|%29[^|]|%29[^\n]",
+arr[count].nama, arr[count].pin, &arr[count].saldo, arr[count].buat, arr[count].upd) == 5) count++;
+fclose(fp);
+return count;
 }
-
-/* ---------- 10. Tiket BUS ---------- */
-struct Tkt { char nama[50], tujuan[50], pesan[30], upd[30]; int jml; } tk[MAX];
+void menuNasabah(struct Nsb *nsb) {
+while (1) {
+system("cls");
+printf("=== MENU NASABAH (%s) ===\nSaldo: Rp%d\nUpdate: %s\n", nsb->nama, nsb->saldo, nsb->upd);
+printf("1. Setor Tunai\n2. Tarik Tunai\n3. Logout\n");
+int pil = (int)bacaInt("Pilih menu: ", "Pilihan tidak valid!", 1);
+if (pil == 1) {
+long v = bacaInt("Jumlah setor: ", "Input tidak valid!", 1);
+nsb->saldo += (int)v;
+waktu(nsb->upd);
+simpanNasabahFile(ns, nNs);
+printf("Setor berhasil!\n"); tunggu();
+} else if (pil == 2) {
+long v = bacaInt("Jumlah tarik: ", "Input tidak valid!", 1);
+if (v > nsb->saldo) printf("Saldo tidak cukup!\n");
+else {
+nsb->saldo -= (int)v;
+waktu(nsb->upd);
+simpanNasabahFile(ns, nNs);
+printf("Tarik berhasil!\n");
+}
+tunggu();
+} else if (pil == 3) return;
+}
+}
+void atm(void) {
+char nama[NL], pin[20];
+nNs = muatNasabahFile(ns);
+while (1) {
+system("cls");
+printf("=== ATM SEDERHANA ===\n1. Buka Rekening\n2. Lihat Nasabah\n3. Login Nasabah\n4. Hapus Rekening\n5. Keluar\n");
+int pil = (int)bacaInt("Pilih menu: ", "Pilihan tidak valid!", 1);
+system("cls");
+if (pil == 1 && nNs < MAX) {
+bacaStr("Nama nasabah: ", ns[nNs].nama, NL);
+do { bacaStr("PIN (tanpa spasi): ", ns[nNs].pin, 20); } while (strchr(ns[nNs].pin, ' '));
+ns[nNs].saldo = (int)bacaInt("Saldo awal: ", "Input tidak valid!", 0);
+waktu(ns[nNs].buat); strcpy(ns[nNs].upd, ns[nNs].buat);
+nNs++;
+simpanNasabahFile(ns, nNs);
+printf("Rekening dibuat & disimpan!\n"); Sleep(1000);
+} else if (pil == 2) {
+for (int i = 0; i < nNs; i++)
+printf("%d. %s | Rp%d | %s\n", i + 1, ns[i].nama, ns[i].saldo, ns[i].upd);
+if (!nNs) printf("Belum ada nasabah.\n");
+tunggu();
+} else if (pil == 3) {
+bacaStr("Nama: ", nama, NL); bacaStr("PIN: ", pin, 20);
+int idx = -1;
+for (int i = 0; i < nNs; i++) if (strcmp(ns[i].nama, nama) == 0 && strcmp(ns[i].pin, pin) == 0) { idx = i; break; }
+if (idx != -1) menuNasabah(&ns[idx]);
+else { printf("Nama atau PIN salah!\n"); tunggu(); }
+} else if (pil == 4) {
+bacaStr("Nama: ", nama, NL); bacaStr("PIN: ", pin, 20);
+int idx = -1;
+for (int i = 0; i < nNs; i++) if (strcmp(ns[i].nama, nama) == 0 && strcmp(ns[i].pin, pin) == 0) { idx = i; break; }
+if (idx != -1) {
+for (int k = idx; k < nNs - 1; k++) ns[k] = ns[k + 1];
+nNs--;
+simpanNasabahFile(ns, nNs);
+printf("Rekening dihapus!\n");
+} else printf("Tidak ditemukan!\n");
+Sleep(1000);
+} else if (pil == 5) return;
+}
+}
+/* ---------- 8. Tiket Bus ---------- */
+struct Tkt tk[MAX];
 int nTk = 0;
-
-void tiketBus() {
-    char nama[50];
-    int i, k, pil;
-    while (1) {
-        system("cls");
-        system("color 3F");
-        printf("\t\t\t      PROGRAM TIKET BUS SEDERHANA\n\t\t\t1. Pesan Tiket \n\t\t\t2. Lihat Semua Tiket \n");
-        printf("\t\t\t3. Ubah Data Tiket \n\t\t\t4. Batalkan Tiket \n\t\t\t5. Keluar\n");
-        pil = (int)bacaInt("\t\t\tPilih menu: ", "Pilihan tidak valid!", 0);
-        system("cls");
-        if (pil == 1) {
-            system("color 2F");
-            printf("=== PESAN TIKET BARU ===\n");
-            if (nTk >= MAX) { printf("Data sudah penuh!\n"); tunggu(); continue; }
-            bacaStr("Masukkan nama penumpang: ", tk[nTk].nama, 50);
-            bacaStr("Masukkan tujuan: ", tk[nTk].tujuan, 50);
-            tk[nTk].jml = (int)bacaInt("Masukkan jumlah tiket: ", "Input tidak valid! Masukkan jumlah tiket positif.", 1);
-            waktu(tk[nTk].pesan);
-            strcpy(tk[nTk].upd, tk[nTk].pesan);
-            nTk++;
-            printf("Tiket berhasil dipesan!\n"); Sleep(1000);
-        } else if (pil == 2) {
-            system("color 1F");
-            printf("=== DAFTAR PENUMPANG ===\n");
-            printf("| No | Nama Penumpang  | Tujuan          | Jumlah Tiket    | Waktu Pemesanan             | Terakhir Update             |\n");
-            if (!nTk) printf("|                           Belum ada data tiket!                                       |\n");
-            for (i = 0; i < nTk; i++)
-                printf("| %-2d | %-15s | %-15s | %-15d | %-27s | %-27s |\n", i + 1, tk[i].nama, tk[i].tujuan, tk[i].jml, tk[i].pesan, tk[i].upd);
-            printf("\nTekan ENTER untuk kembali..."); getchar();
-        } else if (pil == 3) {
-            system("color 6F");
-            printf("=== UBAH DATA TIKET ===\n");
-            bacaStr("Masukkan nama penumpang yang ingin diubah: ", nama, 50);
-            for (i = 0; i < nTk && strcmp(tk[i].nama, nama); i++);
-            if (i == nTk) printf("Penumpang tidak ditemukan.\n");
-            else {
-                bacaStr("Masukkan tujuan baru: ", tk[i].tujuan, 50);
-                tk[i].jml = (int)bacaInt("Masukkan jumlah tiket baru: ", "Input tidak valid! Masukkan jumlah tiket positif.", 1);
-                waktu(tk[i].upd);
-                printf("Data berhasil diperbarui!\n");
-            }
-            Sleep(1200);
-        } else if (pil == 4) {
-            system("color 4F");
-            printf("=== BATALKAN TIKET ===\n");
-            bacaStr("Masukkan nama penumpang yang ingin dihapus: ", nama, 50);
-            for (i = 0; i < nTk && strcmp(tk[i].nama, nama); i++);
-            if (i == nTk) printf("Penumpang tidak ditemukan.\n");
-            else {
-                for (k = i; k < nTk - 1; k++) tk[k] = tk[k + 1];
-                nTk--;
-                printf("Tiket berhasil dibatalkan!\n");
-            }
-            Sleep(1200);
-        } else if (pil == 5) { printf("Terima kasih telah menggunakan layanan kami!\n"); Sleep(1000); return; }
-        else { printf("Pilihan tidak valid!\n"); Sleep(800); }
-    }
+void simpanTiketFile(const struct Tkt arr[], int n) {
+FILE *fp = fopen("data_tiket_bus.txt", "w");
+if (fp == NULL) return;
+for (int i = 0; i < n; i++)
+fprintf(fp, "%s|%s|%d|%s|%s\n", arr[i].nama, arr[i].tujuan, arr[i].jml, arr[i].pesan, arr[i].upd);
+fclose(fp);
 }
-
-/* ---------- 11. Hotel ---------- */
-struct Tamu { char nama[50], pesan[30], upd[30]; int kamar, lama; } tm_[MAX];
+int muatTiketFile(struct Tkt arr[]) {
+FILE *fp = fopen("data_tiket_bus.txt", "r");
+if (fp == NULL) return 0;
+int count = 0;
+while (count < MAX && fscanf(fp, " %49[^|]|%49[^|]|%d|%29[^|]|%29[^\n]",
+arr[count].nama, arr[count].tujuan, &arr[count].jml, arr[count].pesan, arr[count].upd) == 5) count++;
+fclose(fp);
+return count;
+}
+void tiketBus(void) {
+char nama[NL];
+nTk = muatTiketFile(tk);
+while (1) {
+system("cls");
+printf("=== TIKET BUS ===\n1. Pesan Tiket\n2. Lihat Tiket\n3. Ubah Tiket\n4. Batalkan Tiket\n5. Keluar\n");
+int pil = (int)bacaInt("Pilih menu: ", "Pilihan tidak valid!", 1);
+system("cls");
+if (pil == 1 && nTk < MAX) {
+bacaStr("Nama penumpang: ", tk[nTk].nama, NL);
+bacaStr("Tujuan        : ", tk[nTk].tujuan, NL);
+tk[nTk].jml = (int)bacaInt("Jumlah tiket  : ", "Input tidak valid!", 1);
+waktu(tk[nTk].pesan); strcpy(tk[nTk].upd, tk[nTk].pesan);
+nTk++;
+simpanTiketFile(tk, nTk);
+printf("Tiket dipesan & disimpan!\n"); Sleep(900);
+} else if (pil == 2) {
+for (int i = 0; i < nTk; i++)
+printf("%d. %s -> %s (%d tiket) | %s\n", i + 1, tk[i].nama, tk[i].tujuan, tk[i].jml, tk[i].upd);
+if (!nTk) printf("Belum ada tiket.\n");
+tunggu();
+} else if (pil == 3) {
+bacaStr("Nama penumpang: ", nama, NL);
+int idx = -1;
+for (int i = 0; i < nTk; i++) if (strcmp(tk[i].nama, nama) == 0) { idx = i; break; }
+if (idx != -1) {
+bacaStr("Tujuan baru: ", tk[idx].tujuan, NL);
+tk[idx].jml = (int)bacaInt("Jumlah baru: ", "Input tidak valid!", 1);
+waktu(tk[idx].upd);
+simpanTiketFile(tk, nTk);
+printf("Diperbarui!\n");
+} else printf("Tidak ditemukan.\n");
+Sleep(1000);
+} else if (pil == 4) {
+bacaStr("Nama penumpang: ", nama, NL);
+int idx = -1;
+for (int i = 0; i < nTk; i++) if (strcmp(tk[i].nama, nama) == 0) { idx = i; break; }
+if (idx != -1) {
+for (int k = idx; k < nTk - 1; k++) tk[k] = tk[k + 1];
+nTk--;
+simpanTiketFile(tk, nTk);
+printf("Dibatalkan!\n");
+} else printf("Tidak ditemukan.\n");
+Sleep(1000);
+} else if (pil == 5) return;
+}
+}
+/* ---------- 9. Hotel ---------- */
+struct Tamu tm_[MAX];
 int nTm = 0;
-
-void hotel() {
-    char nama[50];
-    int i, k, pil;
-    while (1) {
-        system("cls");
-        printf("\t\t\t      PROGRAM HOTEL SEDERHANA\n\t\t\t1. Tambah Tamu \n\t\t\t2. Lihat Semua Tamu \n");
-        printf("\t\t\t3. Ubah Lama Menginap \n\t\t\t4. Check-Out / Hapus Tamu \n\t\t\t5. Keluar\n");
-        pil = (int)bacaInt("\t\t\tPilih menu: ", "Pilihan tidak valid!", 0);
-        system("cls");
-        if (pil == 1) {
-            printf("=== TAMBAH TAMU BARU ===\n");
-            if (nTm >= MAX) { printf("Data sudah penuh!\n"); tunggu(); continue; }
-            bacaStr("Masukkan nama tamu: ", tm_[nTm].nama, 50);
-            tm_[nTm].kamar = (int)bacaInt("Masukkan nomor kamar: ", "Input tidak valid! Masukkan nomor kamar positif.", 1);
-            tm_[nTm].lama = (int)bacaInt("Masukkan lama menginap (hari): ", "Input tidak valid! Masukkan lama menginap positif.", 1);
-            waktu(tm_[nTm].pesan);
-            strcpy(tm_[nTm].upd, tm_[nTm].pesan);
-            nTm++;
-            printf("Tamu berhasil ditambahkan!\n"); Sleep(1000);
-        } else if (pil == 2) {
-            printf("=== DAFTAR TAMU MENGINAP ===\n");
-            if (!nTm) printf("Belum ada tamu yang menginap.\n");
-            else {
-                printf("| No | Nama Tamu       | Kamar    | Lama Menginap   | Waktu Pemesanan             | Terakhir Update             |\n");
-                for (i = 0; i < nTm; i++)
-                    printf("| %-2d | %-15s | %-8d | %-15d | %-27s | %-27s |\n", i + 1, tm_[i].nama, tm_[i].kamar, tm_[i].lama, tm_[i].pesan, tm_[i].upd);
-            }
-            tunggu();
-        } else if (pil == 3) {
-            printf("=== UBAH DATA TAMU ===\n");
-            bacaStr("Masukkan nama tamu yang ingin diubah: ", nama, 50);
-            for (i = 0; i < nTm && strcmp(tm_[i].nama, nama); i++);
-            if (i == nTm) printf("Tamu tidak ditemukan.\n");
-            else {
-                tm_[i].lama = (int)bacaInt("Masukkan lama menginap baru (hari): ", "Input tidak valid! Masukkan lama menginap positif.", 1);
-                waktu(tm_[i].upd);
-                printf("Data berhasil diperbarui!\n");
-            }
-            Sleep(1200);
-        } else if (pil == 4) {
-            printf("=== CHECK-OUT TAMU ===\n");
-            bacaStr("Masukkan nama tamu yang ingin check-out: ", nama, 50);
-            for (i = 0; i < nTm && strcmp(tm_[i].nama, nama); i++);
-            if (i == nTm) printf("Tamu tidak ditemukan.\n");
-            else {
-                for (k = i; k < nTm - 1; k++) tm_[k] = tm_[k + 1];
-                nTm--;
-                printf("Tamu '%s' berhasil check-out!\n", nama);
-            }
-            Sleep(1200);
-        } else if (pil == 5) { printf("Terima kasih telah menggunakan sistem hotel!\n"); Sleep(1000); return; }
-        else { printf("Pilihan tidak valid!\n"); Sleep(800); }
-    }
+void simpanHotelFile(const struct Tamu arr[], int n) {
+FILE *fp = fopen("data_hotel.txt", "w");
+if (fp == NULL) return;
+for (int i = 0; i < n; i++)
+fprintf(fp, "%s|%d|%d|%s|%s\n", arr[i].nama, arr[i].kamar, arr[i].lama, arr[i].pesan, arr[i].upd);
+fclose(fp);
 }
-
-/* ---------- 12. Penitipan Hewan ---------- */
-struct Hwn { char nama[50], jenis[50], titip[30], upd[30]; int lama; } hw[MAX];
+int muatHotelFile(struct Tamu arr[]) {
+FILE *fp = fopen("data_hotel.txt", "r");
+if (fp == NULL) return 0;
+int count = 0;
+while (count < MAX && fscanf(fp, " %49[^|]|%d|%d|%29[^|]|%29[^\n]",
+arr[count].nama, &arr[count].kamar, &arr[count].lama, arr[count].pesan, arr[count].upd) == 5) count++;
+fclose(fp);
+return count;
+}
+void hotel(void) {
+char nama[NL];
+nTm = muatHotelFile(tm_);
+while (1) {
+system("cls");
+printf("=== HOTEL SEDERHANA ===\n1. Tambah Tamu\n2. Lihat Tamu\n3. Ubah Lama Menginap\n4. Check-Out\n5. Keluar\n");
+int pil = (int)bacaInt("Pilih menu: ", "Pilihan tidak valid!", 1);
+system("cls");
+if (pil == 1 && nTm < MAX) {
+bacaStr("Nama tamu: ", tm_[nTm].nama, NL);
+tm_[nTm].kamar = (int)bacaInt("No kamar : ", "Input tidak valid!", 1);
+tm_[nTm].lama = (int)bacaInt("Lama (hr): ", "Input tidak valid!", 1);
+waktu(tm_[nTm].pesan); strcpy(tm_[nTm].upd, tm_[nTm].pesan);
+nTm++;
+simpanHotelFile(tm_, nTm);
+printf("Tamu ditambahkan & disimpan!\n"); Sleep(900);
+} else if (pil == 2) {
+for (int i = 0; i < nTm; i++)
+printf("%d. %s | Kamar %d | %d hari | %s\n", i + 1, tm_[i].nama, tm_[i].kamar, tm_[i].lama, tm_[i].upd);
+if (!nTm) printf("Belum ada tamu.\n");
+tunggu();
+} else if (pil == 3) {
+bacaStr("Nama tamu: ", nama, NL);
+int idx = -1;
+for (int i = 0; i < nTm; i++) if (strcmp(tm_[i].nama, nama) == 0) { idx = i; break; }
+if (idx != -1) {
+tm_[idx].lama = (int)bacaInt("Lama baru (hr): ", "Input tidak valid!", 1);
+waktu(tm_[idx].upd);
+simpanHotelFile(tm_, nTm);
+printf("Diperbarui!\n");
+} else printf("Tidak ditemukan.\n");
+Sleep(1000);
+} else if (pil == 4) {
+bacaStr("Nama tamu check-out: ", nama, NL);
+int idx = -1;
+for (int i = 0; i < nTm; i++) if (strcmp(tm_[i].nama, nama) == 0) { idx = i; break; }
+if (idx != -1) {
+for (int k = idx; k < nTm - 1; k++) tm_[k] = tm_[k + 1];
+nTm--;
+simpanHotelFile(tm_, nTm);
+printf("Check-out berhasil!\n");
+} else printf("Tidak ditemukan.\n");
+Sleep(1000);
+} else if (pil == 5) return;
+}
+}
+/* ---------- 10. Penitipan Hewan ---------- */
+struct Hwn hw[MAX];
 int nHw = 0;
-
-void penitipanHewan() {
-    char nama[50];
-    int i, k, pil;
-    while (1) {
-        system("cls");
-        printf("\t\t\t=== SISTEM PENITIPAN HEWAN ===\n\t\t\t1. Tambah Data \n\t\t\t2. Lihat Data \n");
-        printf("\t\t\t3. Ubah Data \n\t\t\t4. Hapus Data \n\t\t\t5. Keluar\n");
-        pil = (int)bacaInt("\t\t\tPilih menu: ", "\t\t\tPilihan tidak valid!", 0);
-        system("cls");
-        if (pil == 1) {
-            printf("\t\t\t=== TAMBAH DATA PENITIPAN HEWAN ===\n");
-            if (nHw >= MAX) { printf("\t\t\tData penitipan penuh!\n\t\t\tTekan ENTER untuk kembali..."); getchar(); continue; }
-            printf("\t\t\tBiaya Penitipan Rp20.000 per hari\n");
-            bacaStr("\t\t\tMasukkan nama hewan: ", hw[nHw].nama, 50);
-            bacaStr("\t\t\tMasukkan jenis hewan: ", hw[nHw].jenis, 50);
-            hw[nHw].lama = (int)bacaInt("\t\t\tMasukkan lama penitipan (hari): ", "\t\t\tInput tidak valid! Masukkan lama penitipan positif.", 1);
-            waktu(hw[nHw].titip);
-            strcpy(hw[nHw].upd, hw[nHw].titip);
-            printf("\t\t\tData '%s' berhasil ditambahkan!\n\t\t\tTotal biaya: Rp%d\n", hw[nHw].nama, hw[nHw].lama * 20000);
-            nHw++;
-            Sleep(1500);
-        } else if (pil == 2) {
-            printf("\t\t\t=== DAFTAR HEWAN YANG DITITIPKAN ===\n");
-            if (!nHw) printf("Belum ada data penitipan.\n");
-            else {
-                printf("| No | Nama Hewan      | Jenis Hewan     | Lama Titip (hr) | Waktu Titip                 | Terakhir Update             |\n");
-                for (i = 0; i < nHw; i++)
-                    printf("| %-2d | %-15s | %-15s | %-15d | %-27s | %-27s |\n", i + 1, hw[i].nama, hw[i].jenis, hw[i].lama, hw[i].titip, hw[i].upd);
-            }
-            tunggu();
-        } else if (pil == 3) {
-            printf("\t\t\t=== UBAH DATA PENITIPAN ===\n");
-            bacaStr("\t\t\tMasukkan nama hewan yang ingin diubah: ", nama, 50);
-            for (i = 0; i < nHw && strcmp(hw[i].nama, nama); i++);
-            if (i == nHw) printf("\t\t\tHewan tidak ditemukan!\n");
-            else {
-                hw[i].lama = (int)bacaInt("\t\t\tMasukkan lama penitipan baru (hari): ", "\t\t\tInput tidak valid! Masukkan lama penitipan positif.", 1);
-                waktu(hw[i].upd);
-                printf("\t\t\tData '%s' berhasil diperbarui!\n\t\t\tBiaya sekarang: Rp%d\n", hw[i].nama, hw[i].lama * 20000);
-            }
-            Sleep(1500);
-        } else if (pil == 4) {
-            printf("\t\t\t=== HAPUS DATA PENITIPAN ===\n");
-            bacaStr("\t\t\tMasukkan nama hewan yang ingin dihapus: ", nama, 50);
-            for (i = 0; i < nHw && strcmp(hw[i].nama, nama); i++);
-            if (i == nHw) printf("\t\t\tData tidak ditemukan!\n");
-            else {
-                for (k = i; k < nHw - 1; k++) hw[k] = hw[k + 1];
-                nHw--;
-                printf("\t\t\tData '%s' berhasil dihapus!\n", nama);
-            }
-            Sleep(1200);
-        } else if (pil == 5) { printf("\t\t\tTerima kasih telah menggunakan layanan penitipan!\n"); Sleep(1000); return; }
-        else { printf("\t\t\tPilihan tidak valid!\n"); Sleep(800); }
-    }
+void simpanHewanFile(const struct Hwn arr[], int n) {
+FILE *fp = fopen("data_penitipan_hewan.txt", "w");
+if (fp == NULL) return;
+for (int i = 0; i < n; i++)
+fprintf(fp, "%s|%s|%d|%s|%s\n", arr[i].nama, arr[i].jenis, arr[i].lama, arr[i].titip, arr[i].upd);
+fclose(fp);
 }
-
-/* ---------- menu utama ---------- */
-int main() {
-    int pil;
-    login();
-    loading();
-    while (1) {
-        system("cls");
-        system("color 1f");
-        printf("\n\t\t\t\t\t*******************************************************\n");
-        printf("\t\t\t\t\t*                      KELOMPOK                       *\n");
-        printf("\t\t\t\t\t*                       Menu :                        *\n");
-        printf("\t\t\t\t\t* 1. Rumah Pola                                       *\n");
-        printf("\t\t\t\t\t* 2. Restaurant                                       *\n");
-        printf("\t\t\t\t\t* 3. Batu Gunting Kertas                              *\n");
-        printf("\t\t\t\t\t* 4. Bendera                                          *\n");
-        printf("\t\t\t\t\t* 5. Data Mahasiswa                                   *\n");
-        printf("\t\t\t\t\t* 6. Author                                           *\n");
-        printf("\t\t\t\t\t* 7. Exit                                             *\n");
-        printf("\t\t\t\t\t*******************************************************\n");
-        printf("\t\t\t\t\tPilihan : ");
-        char b[20];
-        fgets(b, sizeof b, stdin);
-        pil = atoi(b);
-        printf("\t\t\t\t\t\tLoading");
-        for (int i = 0; i < 3; i++) { Sleep(300); printf("."); }
-        switch (pil) {
-            case 1: rumahPola(); break;
-            case 2: restaurant(); break;
-            case 3: bgk(); break;
-            case 4: bendera(); break;
-            case 5: dataMahasiswa(); break;
-            case 6: author(); break;
-            case 7: keluar(); break;
-            default: printf("\n\t\t\t\t\tPilihan tidak tersedia, coba lagi.\n"); Sleep(1200);
-        }
-    }
-    return 0;
+int muatHewanFile(struct Hwn arr[]) {
+FILE *fp = fopen("data_penitipan_hewan.txt", "r");
+if (fp == NULL) return 0;
+int count = 0;
+while (count < MAX && fscanf(fp, " %49[^|]|%49[^|]|%d|%29[^|]|%29[^\n]",
+arr[count].nama, arr[count].jenis, &arr[count].lama, arr[count].titip, arr[count].upd) == 5) count++;
+fclose(fp);
+return count;
+}
+void penitipanHewan(void) {
+char nama[NL];
+nHw = muatHewanFile(hw);
+while (1) {
+system("cls");
+printf("=== PENITIPAN HEWAN (Rp20.000/hari) ===\n1. Tambah Data\n2. Lihat Data\n3. Ubah Lama\n4. Hapus Data\n5. Keluar\n");
+int pil = (int)bacaInt("Pilih menu: ", "Pilihan tidak valid!", 1);
+system("cls");
+if (pil == 1 && nHw < MAX) {
+bacaStr("Nama hewan : ", hw[nHw].nama, NL);
+bacaStr("Jenis hewan: ", hw[nHw].jenis, NL);
+hw[nHw].lama = (int)bacaInt("Lama (hari): ", "Input tidak valid!", 1);
+waktu(hw[nHw].titip); strcpy(hw[nHw].upd, hw[nHw].titip);
+printf("Total biaya: Rp%d (Tersimpan!)\n", hw[nHw].lama * 20000);
+nHw++;
+simpanHewanFile(hw, nHw);
+Sleep(1200);
+} else if (pil == 2) {
+for (int i = 0; i < nHw; i++)
+printf("%d. %s (%s) | %d hari | Rp%d\n", i + 1, hw[i].nama, hw[i].jenis, hw[i].lama, hw[i].lama * 20000);
+if (!nHw) printf("Belum ada data.\n");
+tunggu();
+} else if (pil == 3) {
+bacaStr("Nama hewan: ", nama, NL);
+int idx = -1;
+for (int i = 0; i < nHw; i++) if (strcmp(hw[i].nama, nama) == 0) { idx = i; break; }
+if (idx != -1) {
+hw[idx].lama = (int)bacaInt("Lama baru (hari): ", "Input tidak valid!", 1);
+waktu(hw[idx].upd);
+simpanHewanFile(hw, nHw);
+printf("Biaya baru: Rp%d\n", hw[idx].lama * 20000);
+} else printf("Tidak ditemukan.\n");
+Sleep(1200);
+} else if (pil == 4) {
+bacaStr("Nama hewan dihapus: ", nama, NL);
+int idx = -1;
+for (int i = 0; i < nHw; i++) if (strcmp(hw[i].nama, nama) == 0) { idx = i; break; }
+if (idx != -1) {
+for (int k = idx; k < nHw - 1; k++) hw[k] = hw[k + 1];
+nHw--;
+simpanHewanFile(hw, nHw);
+printf("Dihapus!\n");
+} else printf("Tidak ditemukan.\n");
+Sleep(1000);
+} else if (pil == 5) return;
+}
+}
+/* ---------- 11. Author & 12. Exit ---------- */
+void author(void) {
+system("cls");
+printf("================= THE AUTHOR ===================\n");
+printf("NAMA : Pria Solo           | NIM : 672024001\n");
+printf("NAMA : Presiden Gemoy      | NIM : 672025001\n");
+printf("NAMA : Fufufufafa          | NIM : 672026001\n");
+printf("NAMA : Bukan Buzzer        | NIM : 672027001\n");
+printf("NAMA : Loh Ternyata Ada 2  | NIM : 672027002\n");
+printf("================================================\n");
+tunggu();
+}
+void keluar(void) {
+system("cls");
+printf("\n\n\tTERIMA KASIH KAKAK\n\t#FTI UKSW 2024\n\n");
+for (int i = 3; i >= 1; i--) {
+printf("\rClosing in %d seconds...", i);
+Sleep(1000);
+}
+exit(0);
+}
+/* ---------- Menu Utama ---------- */
+int main(void) {
+if (!login()) return 0;
+loading();
+while (1) {
+system("cls");
+system("color 1f");
+printf("\n\t\t*************************************************\n");
+printf("\t\t*               MENU UTAMA KELOMPOK             \n");
+printf("\t\t  1. Rumah Pola          7. ATM Sederhana      \n");
+printf("\t\t  2. Restaurant          8. Tiket Bus          \n");
+printf("\t\t  3. Batu Gunting Kertas 9. Hotel              \n");
+printf("\t\t  4. Bendera            10. Penitipan Hewan    \n");
+printf("\t\t  5. Data Mahasiswa     11. Author             \n");
+printf("\t\t  6. Perpustakaan       12. Exit               \n");
+printf("\t\t************************************************\n");
+int pil = (int)bacaInt("\t\tPilihan (1-12): ", "\t\tInput harus angka!", 1);
+switch (pil) {
+case 1:  rumahPola(); break;
+case 2:  restaurant(); break;
+case 3:  bgk(); break;
+case 4:  bendera(); break;
+case 5:  dataMahasiswa(); break;
+case 6:  perpustakaan(); break;
+case 7:  atm(); break;
+case 8:  tiketBus(); break;
+case 9:  hotel(); break;
+case 10: penitipanHewan(); break;
+case 11: author(); break;
+case 12: keluar(); break;
+default: printf("\t\tPilihan tidak tersedia!\n"); Sleep(900);
+}
+}
+return 0;
 }
