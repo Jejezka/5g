@@ -447,7 +447,6 @@ void fiturRestaurant() { // Definisi prosedur fitur 2: restaurant menggunakan ar
                     printf("%-16s x%-2d = Rp %ld\n", namaHidangan[idx], jumlahPesan[idx], subtotalItem); // Mencetak rincian baris struk
                 } // Menutup blok if jumlahPesan > 0
             } // Menutup loop pencetakan item struk
-
             pindahKursor(kolomBlok, barisStruk + 1); // Pindah ke baris total bayar
             printf("Total Bayar : Rp %ld\n\n", totalTagihan); // Menampilkan total akhir pembayaran
             pindahKursor(kolomBlok, barisStruk + 3); // Pindah ke baris konfirmasi keluar
@@ -473,7 +472,7 @@ void fiturBatuGuntingKertas() { // Definisi prosedur fitur 3: Batu Gunting Kerta
 
     do { // Perulangan do-while agar pemain bisa bermain berulang kali
         system("cls"); // Membersihkan layar konsol
-        system("color 0F"); // Mengatur latar aqua/cyan (3) dan teks putih terang (F)
+        system("color 3F"); // Mengatur latar aqua/cyan (3) dan teks putih terang (F)
         setWarnaTeks(0x3E); // Mengatur warna kuning terang pada header permainan
         printf("\n"); // Jarak atas
         cetakTeksTengah("=== 3. BATU GUNTING KERTAS ==="); // Mencetak judul fitur di tengah
@@ -711,11 +710,11 @@ void fiturAuthor() { // Definisi prosedur fitur 6: author dengan bingkai ==== da
         "=========================================",
         "                AUTHOR                   ",
         "=========================================",
-        "Ketua     : Amsal",
-        "Anggota 1 : Rajezka",
-        "Anggota 2 : Ruben",
-        "Anggota 3 : Rehan",
-        "Anggota 4 : Moses",
+        "Ketua gay : Amsal (672026101)",
+        "Anggota 1 : Rajezka (672026089)",
+        "Anggota 2 : Ruben (672026099)",
+        "Anggota 3 : Rehan (672026094)",
+        "Anggota 4 : Moses (672026091)",
         "========================================="
     }; // Menutup inisialisasi array barisInfo
     int totalBaris = (int)(sizeof(barisInfo) / sizeof(barisInfo[0])); // Menghitung jumlah baris pada array barisInfo
